@@ -1,0 +1,23 @@
+# ------------------------------------------------------------------
+# File MẪU. Cách dùng:
+#   1. Copy file này thành  src/main/resources/application.properties
+#   2. Điền giá trị thật của máy bạn.
+# application.properties đã nằm trong .gitignore nên sẽ không bị push.
+# ------------------------------------------------------------------
+
+spring.application.name=bluemoon-backend
+
+# --- MySQL ---
+spring.datasource.url=jdbc:mysql://localhost:3306/project_ktpm?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true
+spring.datasource.username=YOUR_DB_USERNAME
+spring.datasource.password=YOUR_DB_PASSWORD
+
+# --- JPA ---
+# Schema được tạo bằng các file SQL trong resources/database_setup,
+# nên Hibernate KHÔNG được tự tạo/sửa bảng (create/update có thể phá schema và CHECK).
+spring.jpa.hibernate.ddl-auto=none
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+
+# --- Server ---
+server.port=8080

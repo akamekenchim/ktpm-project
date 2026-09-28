@@ -1,0 +1,465 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>BlueMoon ERD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#FFF6FA; --dot:#F2CFDF; --panel:#FFFFFF; --panel-line:#F3DDE8;
+  --card:#FFFFFF; --card-line:#F1DCE6; --ink:#3B2A3A; --ink-soft:#8C7187; --ink-faint:#B9A3B4;
+  --row-hover:#FFF0F6; --row-alt:#FFFAFC;
+  --pink:#D9588E; --pink-soft:#FCE3EE; --blue:#4A8BD6; --blue-soft:#E1EEFB; --lilac:#8B73D6; --lilac-soft:#ECE6FB;
+  --edge:#CFA9C0; --edge-hi:#E0558F; --shadow:0 6px 22px rgba(214,69,126,.10), 0 1px 3px rgba(120,60,100,.08);
+  --badge-nn:#F6D9E6; --badge-nn-ink:#B0426F; --badge-uq:#DCEBFA; --badge-uq-ink:#2F6CB3; --badge-ai:#EAE3FA; --badge-ai-ink:#6A52B8;
+  --key:#E0A800;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#1D1826; --dot:#3A2E46; --panel:#262030; --panel-line:#3B3146;
+    --card:#2A2334; --card-line:#3E3349; --ink:#F6E9F1; --ink-soft:#BBA6BA; --ink-faint:#86728A;
+    --row-hover:#382C43; --row-alt:#2D2637;
+    --pink:#D9588E; --pink-soft:#4A2A3C; --blue:#4A8BD6; --blue-soft:#23364D; --lilac:#8B73D6; --lilac-soft:#342C4F;
+    --edge:#7E6583; --edge-hi:#FF8DBB; --shadow:0 8px 26px rgba(0,0,0,.35);
+    --badge-nn:#4A2A3C; --badge-nn-ink:#FFB3D1; --badge-uq:#23364D; --badge-uq-ink:#A9CFFA; --badge-ai:#342C4F; --badge-ai-ink:#CBBDF7;
+    --key:#F2C94C;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1D1826; --dot:#3A2E46; --panel:#262030; --panel-line:#3B3146;
+  --card:#2A2334; --card-line:#3E3349; --ink:#F6E9F1; --ink-soft:#BBA6BA; --ink-faint:#86728A;
+  --row-hover:#382C43; --row-alt:#2D2637;
+  --pink:#D9588E; --pink-soft:#4A2A3C; --blue:#4A8BD6; --blue-soft:#23364D; --lilac:#8B73D6; --lilac-soft:#342C4F;
+  --edge:#7E6583; --edge-hi:#FF8DBB; --shadow:0 8px 26px rgba(0,0,0,.35);
+  --badge-nn:#4A2A3C; --badge-nn-ink:#FFB3D1; --badge-uq:#23364D; --badge-uq-ink:#A9CFFA; --badge-ai:#342C4F; --badge-ai-ink:#CBBDF7;
+  --key:#F2C94C;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--edge-hi);outline-offset:2px}
+
+/* top bar */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--panel-line);position:relative;z-index:5}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-family:"Quicksand",sans-serif;font-weight:700;font-size:18px;margin:0;letter-spacing:.01em}
+.brand h1 span{color:var(--pink)}
+.brand small{color:var(--ink-soft);font-size:12.5px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12px;color:var(--ink-soft);margin-left:auto}
+.legend .dom{display:inline-flex;align-items:center;gap:6px}
+.legend .sw{width:12px;height:12px;border-radius:4px;display:inline-block}
+.legend .sep{width:1px;height:16px;background:var(--panel-line)}
+.legend svg{vertical-align:middle}
+
+/* canvas */
+.stage{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;
+  background-color:var(--bg);
+  background-image:radial-gradient(var(--dot) 1.2px, transparent 1.3px);background-size:22px 22px}
+.stage.panning{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg.edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.edge path{fill:none;stroke:var(--edge);stroke-width:1.6;transition:stroke .15s,opacity .15s}
+.edge line,.edge circle{stroke:var(--edge);stroke-width:1.6;fill:none;transition:stroke .15s,opacity .15s}
+.edge circle{fill:var(--bg)}
+.dim .edge{opacity:.18}
+.dim .edge.hi{opacity:1}
+.edge.hi path,.edge.hi line,.edge.hi circle{stroke:var(--edge-hi);stroke-width:2.2}
+
+/* table cards */
+.tbl{position:absolute;width:290px;background:var(--card);border:1px solid var(--card-line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;user-select:none;cursor:move;transition:opacity .15s, box-shadow .15s}
+.dimtbl .tbl{opacity:.45}
+.dimtbl .tbl.hi{opacity:1}
+.tbl.sel{box-shadow:0 0 0 2px var(--edge-hi),var(--shadow)}
+.tbl header{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#fff;font-family:"Quicksand",sans-serif;font-weight:700;font-size:14px;letter-spacing:.02em}
+.tbl header .cnt{font-family:"Nunito",sans-serif;font-weight:700;font-size:11px;opacity:.85}
+.tbl[data-dom="res"] header{background:var(--pink)}
+.tbl[data-dom="fin"] header{background:var(--blue)}
+.tbl[data-dom="sys"] header{background:var(--lilac)}
+.row{height:26px;display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:6px;padding:0 10px 0 8px;font-size:12.5px;border-top:1px solid var(--card-line)}
+.row:nth-child(even){background:var(--row-alt)}
+.row:hover{background:var(--row-hover)}
+.row.hi{background:var(--row-hover)}
+.row .ic{display:flex;align-items:center;justify-content:center}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.pk .nm{font-weight:800}
+.row .rt{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.row .ty{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;color:var(--ink-soft)}
+.bd{font-size:9px;font-weight:800;letter-spacing:.04em;padding:1px 4px;border-radius:4px;line-height:1.3}
+.bd.nn{background:var(--badge-nn);color:var(--badge-nn-ink)}
+.bd.uq{background:var(--badge-uq);color:var(--badge-uq-ink)}
+.bd.ai{background:var(--badge-ai);color:var(--badge-ai-ink)}
+
+/* toolbar */
+.tools{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;box-shadow:var(--shadow);padding:4px;z-index:4}
+.tools button{border:0;background:transparent;border-radius:8px;height:32px;min-width:32px;padding:0 10px;cursor:pointer;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}
+.tools button:hover{background:var(--row-hover);color:var(--pink)}
+.tools .zl{font-variant-numeric:tabular-nums;font-size:12px;color:var(--ink-soft);min-width:44px;text-align:center}
+.tools .sp{width:1px;height:20px;background:var(--panel-line);margin:0 4px}
+
+/* detail panel */
+.side{position:absolute;right:14px;top:14px;width:320px;max-height:calc(100% - 90px);overflow:auto;background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;box-shadow:var(--shadow);z-index:4;font-size:13px}
+.side .hd{padding:14px 16px 10px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;border-bottom:1px solid var(--panel-line);position:sticky;top:0;background:var(--panel)}
+.side h2{font-family:"Quicksand",sans-serif;font-size:16px;margin:0}
+.side .tag{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.side .x{border:0;background:var(--row-hover);border-radius:8px;width:28px;height:28px;cursor:pointer;font-size:16px;line-height:1;flex:none}
+.side .bd-sec{padding:10px 16px 14px}
+.side h3{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft);margin:12px 0 6px;font-weight:800}
+.side h3:first-child{margin-top:4px}
+.side ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.side li{line-height:1.45}
+.side code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px;background:var(--row-alt);border:1px solid var(--card-line);padding:1px 5px;border-radius:5px;word-break:break-word}
+.side .cn{display:block;font-size:11px;color:var(--ink-faint);font-family:"JetBrains Mono",monospace}
+.side .empty{color:var(--ink-faint);font-style:italic}
+.side .link{cursor:pointer;color:var(--blue);font-weight:700;background:none;border:0;padding:0}
+.side .link:hover{text-decoration:underline}
+.hint{padding:14px 16px;color:var(--ink-soft);line-height:1.5}
+.hint b{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stats div{background:var(--row-alt);border:1px solid var(--card-line);border-radius:10px;padding:8px;text-align:center}
+.stats strong{display:block;font-family:"Quicksand",sans-serif;font-size:20px;color:var(--pink);font-variant-numeric:tabular-nums}
+.stats span{font-size:11px;color:var(--ink-soft)}
+
+@media (max-width:720px){
+  .legend{margin-left:0}
+  .side{left:10px;right:10px;width:auto;top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px));max-height:42%}
+  .side.collapsed{display:none}
+  .tools button .lbl{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="bar">
+  <div class="brand">
+    <h1>Blue<span>Moon</span> · ERD</h1>
+    <small>project_ktpm · 13 bảng · 15 khoá ngoại</small>
+  </div>
+  <div class="legend" aria-label="Chú thích">
+    <span class="dom"><i class="sw" style="background:var(--pink)"></i>Cư trú</span>
+    <span class="dom"><i class="sw" style="background:var(--blue)"></i>Thu phí</span>
+    <span class="dom"><i class="sw" style="background:var(--lilac)"></i>Hệ thống</span>
+    <span class="sep"></span>
+    <span class="dom"><svg width="14" height="14" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4.5" fill="none" stroke="var(--key)" stroke-width="2.6"/><path d="M12.5 12H21M18 12v3.5M21 12v3" stroke="var(--key)" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>PK</span>
+    <span class="dom"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="var(--blue)" stroke-width="2.4" stroke-linecap="round"/></svg>FK</span>
+    <span class="dom"><span class="bd nn">NN</span>NOT NULL</span>
+    <span class="dom"><span class="bd uq">UQ</span>UNIQUE</span>
+    <span class="dom"><span class="bd ai">AI</span>AUTO_INCREMENT</span>
+    <span class="dom"><svg width="46" height="14" viewBox="0 0 46 14"><line x1="2" y1="7" x2="44" y2="7" stroke="var(--edge)" stroke-width="1.6"/><line x1="2" y1="1" x2="14" y2="7" stroke="var(--edge)" stroke-width="1.6"/><line x1="2" y1="13" x2="14" y2="7" stroke="var(--edge)" stroke-width="1.6"/><line x1="38" y1="2" x2="38" y2="12" stroke="var(--edge)" stroke-width="1.6"/></svg>nhiều – 1</span>
+    <span class="dom"><svg width="46" height="14" viewBox="0 0 46 14"><line x1="2" y1="7" x2="44" y2="7" stroke="var(--edge)" stroke-width="1.6"/><line x1="8" y1="2" x2="8" y2="12" stroke="var(--edge)" stroke-width="1.6"/><line x1="38" y1="2" x2="38" y2="12" stroke="var(--edge)" stroke-width="1.6"/></svg>1 – 1</span>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="world" id="world">
+    <svg class="edges" id="edges" width="1" height="1"></svg>
+  </div>
+
+  <aside class="side" id="side" aria-live="polite"></aside>
+
+  <div class="tools" role="toolbar" aria-label="Điều khiển sơ đồ">
+    <button id="zOut" title="Thu nhỏ" aria-label="Thu nhỏ">−</button>
+    <span class="zl" id="zLabel">100%</span>
+    <button id="zIn" title="Phóng to" aria-label="Phóng to">+</button>
+    <span class="sp"></span>
+    <button id="fit" title="Vừa màn hình"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl">Vừa khung</span></button>
+    <button id="reset" title="Xếp lại bố cục ban đầu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg><span class="lbl">Xếp lại</span></button>
+    <button id="info" title="Tổng quan"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span class="lbl">Tổng quan</span></button>
+  </div>
+</div>
+
+<script>
+/* ---------- Data: from 01_schema, 02_pk, 03_fk, 04_constraints ---------- */
+const DOM = {res:{name:"Cư trú",c:"--pink",s:"--pink-soft"},fin:{name:"Thu phí",c:"--blue",s:"--blue-soft"},sys:{name:"Hệ thống",c:"--lilac",s:"--lilac-soft"}};
+// col flags: pk, ai, nn, uq, fk
+const T = {
+ apartment:{dom:"res",x:40,y:40,cols:[
+  ["apartment_id","int","pk ai"],["apartment_code","varchar(15)","nn uq"],["apartment_floor","int","nn"],
+  ["apartment_area","decimal(8,2)","nn"],["apartment_type","varchar(15)","nn","'RESIDENTIAL'"],
+  ["apartment_status","varchar(20)","nn","'VACANT'"],["note","varchar(50)",""]],
+  checks:[["chk_apartment_apartment_floor","apartment_floor BETWEEN 1 AND 30"],["chk_apartment_apartment_area","apartment_area > 0"],
+   ["chk_apartment_apartment_type","apartment_type IN ('KIOT','PODIUM','RESIDENTIAL','PENTHOUSE')"],["chk_apartment_apartment_status","apartment_status IN ('VACANT','OCCUPIED')"]],
+  uniques:[["uq_apartment_code","apartment_code"]]},
+ household:{dom:"res",x:400,y:40,cols:[
+  ["household_id","int","pk ai"],["apartment_id","int","nn fk"],["household_code","varchar(15)","nn uq"],
+  ["move_in_date","date",""],["move_out_date","date",""],["household_status","varchar(20)","nn","'ACTIVE'"]],
+  checks:[["chk_household_status","household_status IN ('ACTIVE','MOVED_OUT')"],["chk_household_move_out_date","move_out_date IS NULL OR move_out_date >= move_in_date"]],
+  uniques:[["uq_household_code","household_code"]]},
+ vehicle:{dom:"res",x:40,y:320,cols:[
+  ["vehicle_id","int","pk ai"],["household_id","int","nn fk"],["plate_number","varchar(20)","nn uq"],
+  ["vehicle_type","varchar(20)","nn"],["brand","varchar(30)",""],["registered_date","date",""],["vehicle_status","varchar(20)","nn","'ACTIVE'"]],
+  checks:[["chk_vehicle_type","vehicle_type IN ('MOTORBIKE','CAR')"],["chk_vehicle_status","vehicle_status IN ('ACTIVE','CANCELLED')"]],
+  uniques:[["uq_vehicle_plate_number","plate_number"]]},
+ resident:{dom:"res",x:400,y:300,cols:[
+  ["resident_id","int","pk ai"],["household_id","int","nn fk"],["full_name","varchar(50)","nn"],["date_of_birth","date",""],
+  ["gender","varchar(10)",""],["id_number","varchar(17)","uq"],["phone_number","varchar(17)",""],
+  ["relation_to_owner","varchar(30)","nn"],["resident_status","varchar(20)","nn"]],
+  checks:[["chk_resident_gender","gender IN ('MALE','FEMALE','OTHER')"],["chk_resident_resident_status","resident_status IN ('PERMANENT','TEMPORARY','ABSENT','MOVED_OUT')"]],
+  uniques:[["uq_id_number","id_number"]]},
+ resident_change_log:{dom:"res",x:40,y:600,cols:[
+  ["resident_log_id","int","pk ai"],["resident_id","int","nn fk"],["change_type","varchar(20)","nn"],
+  ["from_date","date","nn"],["to_date","date",""],["note","varchar(30)",""]],
+  checks:[["chk_resident_log_to_date","to_date IS NULL OR to_date >= from_date"]],uniques:[]},
+ audit_log:{dom:"sys",x:400,y:640,cols:[
+  ["audit_log_id","int","pk ai"],["user_id","int","fk"],["action","varchar(30)","nn"],["entity_type","varchar(30)","nn"],
+  ["entity_id","int",""],["old_value","text",""],["new_value","text",""],["created_at","datetime","nn","CURRENT_TIMESTAMP"]],
+  checks:[],uniques:[]},
+ charge:{dom:"fin",x:760,y:40,cols:[
+  ["charge_id","int","pk ai"],["household_id","int","nn fk"],["fee_id","int","nn fk"],["period","date","nn"],
+  ["amount_due","bigint","nn"],["due_date","date",""],["created_at","datetime","nn","CURRENT_TIMESTAMP"],["created_by","int","fk"]],
+  checks:[["chk_charge_amount_due","amount_due >= 0"]],uniques:[["uq_charge_household_fee_period","(household_id, fee_id, period)"]]},
+ payment_request:{dom:"fin",x:760,y:340,cols:[
+  ["payment_request_id","int","pk ai"],["charge_id","int","nn fk"],["payment_code","varchar(30)","nn uq"],["amount","bigint","nn"],
+  ["qr_content","varchar(255)",""],["request_status","varchar(20)","nn","'PENDING'"],["created_at","datetime","nn","CURRENT_TIMESTAMP"],["expires_at","datetime",""]],
+  checks:[["chk_payment_request_amount","amount > 0"],["chk_payment_request_status","request_status IN ('PENDING','PAID','EXPIRED')"]],
+  uniques:[["uq_payment_request_payment_code","payment_code"]]},
+ user_account:{dom:"sys",x:760,y:640,cols:[
+  ["user_id","int","pk ai"],["username","varchar(30)","nn uq"],["password_hash","varchar(128)","nn"],["full_name","varchar(50)",""],
+  ["email","varchar(50)","uq"],["phone_number","varchar(17)",""],["role","varchar(20)","nn"],["resident_id","int","uq fk"],
+  ["enabled","tinyint","nn","1"],["created_at","datetime","nn","CURRENT_TIMESTAMP"],["updated_at","datetime","nn","CURRENT_TIMESTAMP ON UPDATE"]],
+  checks:[["chk_user_account_role","role IN ('ADMIN','RESIDENT')"]],
+  uniques:[["uq_username","username"],["uq_email","email"],["uq_resident_id","resident_id"]]},
+ payment:{dom:"fin",x:1120,y:40,cols:[
+  ["payment_id","int","pk ai"],["charge_id","int","nn fk"],["amount","bigint","nn"],["paid_at","datetime","nn","CURRENT_TIMESTAMP"],
+  ["method","varchar(20)","nn"],["receipt_no","varchar(20)","uq"],["collected_by","int","fk"],["bank_transaction_id","int","uq fk"],["note","varchar(50)",""]],
+  checks:[["chk_payment_amount","amount > 0"],["chk_payment_method","method IN ('CASH','BANK_TRANSFER')"]],
+  uniques:[["uq_payment_receipt_no","receipt_no"],["uq_payment_bank_transaction_id","bank_transaction_id"]]},
+ fee:{dom:"fin",x:1120,y:400,cols:[
+  ["fee_id","int","pk ai"],["fee_name","varchar(50)","nn"],["fee_category","varchar(30)","nn"],["calc_method","varchar(30)","nn"],
+  ["description","varchar(128)",""],["start_date","date","nn"],["end_date","date",""],["status","varchar(30)","nn","'ACTIVE'"],["created_by","int","nn fk"]],
+  checks:[["chk_fee_category","fee_category IN ('MANDATORY','VOLUNTARY','COLLECTION_ON_BEHALF')"],["chk_fee_calc_method","calc_method IN ('PER_M2','PER_VEHICLE','FIXED','MANUAL')"],
+   ["chk_fee_status","status IN ('ACTIVE','CLOSED')"],["chk_fee_end_date","end_date IS NULL OR end_date >= start_date"]],uniques:[]},
+ fee_rate:{dom:"fin",x:1120,y:740,cols:[
+  ["fee_rate_id","int","pk ai"],["fee_id","int","nn fk"],["applies_to","varchar(30)","nn","'ALL'"],["amount","bigint","nn"],
+  ["effective_from","date","nn"],["effective_to","date",""]],
+  checks:[["chk_fee_rate_amount","amount >= 0"],["chk_fee_rate_effective_to","effective_to IS NULL OR effective_to >= effective_from"]],
+  uniques:[["uq_fee_rate_fee_applies_from","(fee_id, applies_to, effective_from)"]]},
+ bank_transaction:{dom:"fin",x:1480,y:40,cols:[
+  ["bank_transaction_id","int","pk ai"],["provider_tx_id","varchar(50)","nn uq"],["reference_code","varchar(50)",""],["gateway","varchar(30)",""],
+  ["amount","bigint","nn"],["content","varchar(255)",""],["transaction_date","datetime","nn"],["transfer_type","varchar(10)",""],
+  ["raw_payload","text",""],["match_status","varchar(20)","nn","'UNPROCESSED'"],["received_at","datetime","nn","CURRENT_TIMESTAMP"]],
+  checks:[["chk_bank_transaction_match_status","match_status IN ('UNPROCESSED','MATCHED','UNMATCHED')"]],
+  uniques:[["uq_bank_transaction_provider_tx_id","provider_tx_id"]]}
+};
+// [constraint, fromTable, fromCol, toTable, toCol]
+const FK = [
+ ["fk_household_apartment","household","apartment_id","apartment","apartment_id"],
+ ["fk_resident_household","resident","household_id","household","household_id"],
+ ["fk_resident_change_log_resident","resident_change_log","resident_id","resident","resident_id"],
+ ["fk_user_account_resident","user_account","resident_id","resident","resident_id"],
+ ["fk_vehicle_household","vehicle","household_id","household","household_id"],
+ ["fk_fee_user_account","fee","created_by","user_account","user_id"],
+ ["fk_fee_rate_fee","fee_rate","fee_id","fee","fee_id"],
+ ["fk_charge_household","charge","household_id","household","household_id"],
+ ["fk_charge_fee","charge","fee_id","fee","fee_id"],
+ ["fk_charge_user_account","charge","created_by","user_account","user_id"],
+ ["fk_payment_charge","payment","charge_id","charge","charge_id"],
+ ["fk_payment_user_account","payment","collected_by","user_account","user_id"],
+ ["fk_payment_bank_transaction","payment","bank_transaction_id","bank_transaction","bank_transaction_id"],
+ ["fk_payment_request_charge","payment_request","charge_id","charge","charge_id"],
+ ["fk_audit_log_user_account","audit_log","user_id","user_account","user_id"]
+];
+
+const W=290, HEAD=36, ROW=26;
+const DEFAULT_POS = Object.fromEntries(Object.entries(T).map(([k,v])=>[k,{x:v.x,y:v.y}]));
+const STORE="bluemoon-erd-pos-v1";
+try{const s=JSON.parse(localStorage.getItem(STORE)||"null"); if(s) for(const k in s) if(T[k]){T[k].x=s[k].x;T[k].y=s[k].y;}}catch(e){}
+function savePos(){try{localStorage.setItem(STORE,JSON.stringify(Object.fromEntries(Object.entries(T).map(([k,v])=>[k,{x:v.x,y:v.y}]))))}catch(e){}}
+
+const stage=document.getElementById("stage"), world=document.getElementById("world"), svg=document.getElementById("edges"), side=document.getElementById("side");
+const NS="http://www.w3.org/2000/svg";
+const colIndex=(t,c)=>T[t].cols.findIndex(r=>r[0]===c);
+const has=(col,f)=>col[2].split(" ").includes(f);
+const oneToOne=fk=>has(T[fk[1]].cols[colIndex(fk[1],fk[2])],"uq");
+
+const ICON_PK='<svg width="13" height="13" viewBox="0 0 24 24" aria-label="khoá chính"><circle cx="8" cy="12" r="4.5" fill="none" stroke="var(--key)" stroke-width="2.6"/><path d="M12.5 12H21M18 12v3.5M21 12v3" stroke="var(--key)" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>';
+const ICON_FK='<svg width="13" height="13" viewBox="0 0 24 24" aria-label="khoá ngoại"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="var(--blue)" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+/* ---------- Build tables ---------- */
+const els={};
+for(const [name,t] of Object.entries(T)){
+  const d=document.createElement("div");
+  d.className="tbl"; d.dataset.dom=t.dom; d.dataset.name=name; d.tabIndex=0;
+  d.setAttribute("role","button"); d.setAttribute("aria-label","Bảng "+name);
+  let h=`<header><span>${name}</span><span class="cnt">${t.cols.length} cột</span></header>`;
+  for(const c of t.cols){
+    const pk=has(c,"pk"), fk=has(c,"fk");
+    const b=[]; if(has(c,"ai"))b.push('<span class="bd ai">AI</span>');
+    if(has(c,"nn"))b.push('<span class="bd nn">NN</span>'); if(has(c,"uq"))b.push('<span class="bd uq">UQ</span>');
+    const tip=c[3]?` title="DEFAULT ${c[3]}"`:"";
+    h+=`<div class="row${pk?" pk":""}" data-col="${c[0]}"${tip}><span class="ic">${pk?ICON_PK:fk?ICON_FK:""}</span><span class="nm">${c[0]}</span><span class="rt">${b.join("")}<span class="ty">${c[1]}</span></span></div>`;
+  }
+  d.innerHTML=h; world.appendChild(d); els[name]=d;
+}
+function place(n){els[n].style.left=T[n].x+"px";els[n].style.top=T[n].y+"px"}
+Object.keys(T).forEach(place);
+
+/* ---------- Edges ---------- */
+const edgeEls=FK.map((fk,i)=>{const g=document.createElementNS(NS,"g");g.setAttribute("class","edge");g.dataset.i=i;
+  const tt=document.createElementNS(NS,"title");tt.textContent=`${fk[0]}: ${fk[1]}.${fk[2]} → ${fk[3]}.${fk[4]}`;g.appendChild(tt);svg.appendChild(g);return g;});
+
+function rowY(t,c){return T[t].y+HEAD+colIndex(t,c)*ROW+ROW/2}
+function mk(tag,attrs){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e}
+
+function drawEdges(){
+  let maxX=0,maxY=0;
+  for(const n in T){maxX=Math.max(maxX,T[n].x+W);maxY=Math.max(maxY,T[n].y+HEAD+T[n].cols.length*ROW)}
+  svg.setAttribute("width",maxX+200);svg.setAttribute("height",maxY+200);
+  FK.forEach((fk,i)=>{
+    const g=edgeEls[i]; while(g.childNodes.length>1)g.removeChild(g.lastChild);
+    const [,ft,fc,tt,tc]=fk, A=T[ft], B=T[tt];
+    const y1=rowY(ft,fc), y2=rowY(tt,tc);
+    const ca=A.x+W/2, cb=B.x+W/2;
+    let x1,x2,d1,d2,mx;
+    const off=((i%3)-1)*9;
+    if(Math.abs(ca-cb)<W*0.7){ // same column: loop on the right
+      x1=A.x+W;x2=B.x+W;d1=1;d2=1;mx=Math.max(x1,x2)+34+off;
+    }else if(ca<cb){x1=A.x+W;x2=B.x;d1=1;d2=-1;mx=(x1+x2)/2+off}
+    else{x1=A.x;x2=B.x+W;d1=-1;d2=1;mx=(x1+x2)/2+off}
+    // path with rounded corners
+    const sy=Math.sign(y2-y1), r=Math.min(10,Math.abs(y2-y1)/2,Math.abs(mx-x1)-2,Math.abs(mx-x2)-2);
+    let p;
+    if(sy===0||r<=1){p=`M${x1},${y1} H${mx} V${y2} H${x2}`}
+    else{
+      const s1=Math.sign(mx-x1), s2=Math.sign(x2-mx);
+      p=`M${x1},${y1} H${mx-s1*r} Q${mx},${y1} ${mx},${y1+sy*r} V${y2-sy*r} Q${mx},${y2} ${mx+s2*r},${y2} H${x2}`;
+    }
+    g.appendChild(mk("path",{d:p}));
+    // FK end (many or one)
+    if(oneToOne(fk)){g.appendChild(mk("line",{x1:x1+d1*9,y1:y1-6,x2:x1+d1*9,y2:y1+6}))}
+    else{
+      g.appendChild(mk("line",{x1:x1+d1*14,y1:y1,x2:x1,y2:y1-7}));
+      g.appendChild(mk("line",{x1:x1+d1*14,y1:y1,x2:x1,y2:y1+7}));
+    }
+    // PK end (exactly one)
+    g.appendChild(mk("line",{x1:x2+d2*9,y1:y2-6,x2:x2+d2*9,y2:y2+6}));
+    g.appendChild(mk("circle",{cx:x2+d2*2.5,cy:y2,r:2.5}));
+  });
+}
+drawEdges();
+
+/* ---------- Highlight ---------- */
+function highlight(name){
+  const on=!!name;
+  svg.classList.toggle("dim",on); world.classList.toggle("dimtbl",on);
+  document.querySelectorAll(".tbl.hi,.row.hi").forEach(e=>e.classList.remove("hi"));
+  edgeEls.forEach(g=>g.classList.remove("hi"));
+  if(!on)return;
+  els[name].classList.add("hi");
+  FK.forEach((fk,i)=>{if(fk[1]===name||fk[3]===name){
+    edgeEls[i].classList.add("hi"); els[fk[1]].classList.add("hi"); els[fk[3]].classList.add("hi");
+    els[fk[1]].querySelector(`[data-col="${fk[2]}"]`).classList.add("hi");
+    els[fk[3]].querySelector(`[data-col="${fk[4]}"]`).classList.add("hi");
+    svg.appendChild(edgeEls[i]);
+  }});
+}
+let selected=null;
+for(const n in els){
+  els[n].addEventListener("pointerenter",()=>{if(!dragging&&!selected)highlight(n)});
+  els[n].addEventListener("pointerleave",()=>{if(!dragging&&!selected)highlight(null)});
+  els[n].addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(n)}});
+}
+
+/* ---------- Detail panel ---------- */
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+function overview(){
+  side.classList.remove("collapsed");
+  const nCols=Object.values(T).reduce((a,t)=>a+t.cols.length,0);
+  const nChk=Object.values(T).reduce((a,t)=>a+t.checks.length,0);
+  side.innerHTML=`<div class="hd"><div><h2>Tổng quan lược đồ</h2><span class="tag" style="background:var(--pink-soft);color:var(--pink)">project_ktpm</span></div><button class="x" id="close" aria-label="Đóng">×</button></div>
+  <div class="hint">
+    <div class="stats"><div><strong>13</strong><span>bảng</span></div><div><strong>${nCols}</strong><span>cột</span></div><div><strong>${FK.length}</strong><span>khoá ngoại</span></div></div>
+    <p><b>Chạm/nhấn vào một bảng</b> để xem UNIQUE, CHECK, DEFAULT và các quan hệ của bảng đó. Rê chuột lên bảng để làm nổi các đường nối.</p>
+    <p><b>Kéo bảng</b> để sắp xếp lại (vị trí được nhớ trên trình duyệt này). Kéo nền để di chuyển, cuộn chuột hoặc chụm hai ngón để phóng to/thu nhỏ.</p>
+    <p>Có ${nChk} ràng buộc CHECK và 2 quan hệ 1–1: <code>user_account.resident_id</code> và <code>payment.bank_transaction_id</code> (FK kèm UNIQUE).</p>
+  </div>`;
+  document.getElementById("close").onclick=()=>{side.classList.add("collapsed");side.innerHTML="";};
+}
+function select(n){
+  selected=n;
+  document.querySelectorAll(".tbl.sel").forEach(e=>e.classList.remove("sel"));
+  if(!n){highlight(null);overview();return}
+  els[n].classList.add("sel"); highlight(n);
+  const t=T[n], dm=DOM[t.dom];
+  const outs=FK.filter(f=>f[1]===n), ins=FK.filter(f=>f[3]===n);
+  const defs=t.cols.filter(c=>c[3]);
+  const nn=t.cols.filter(c=>has(c,"nn")).map(c=>c[0]);
+  const L=x=>`<button class="link" data-go="${x}">${x}</button>`;
+  const li=(a)=>a.length?`<ul>${a.join("")}</ul>`:`<p class="empty">Không có</p>`;
+  side.classList.remove("collapsed");
+  side.innerHTML=`<div class="hd"><div><h2>${n}</h2><span class="tag" style="background:var(${dm.s});color:var(${dm.c})">${dm.name} · ${t.cols.length} cột</span></div><button class="x" id="close" aria-label="Bỏ chọn">×</button></div>
+  <div class="bd-sec">
+    <h3>Khoá chính</h3>${li([`<li><code>${t.cols[0][0]}</code> · AUTO_INCREMENT<span class="cn">pk_${t.cols[0][0]}</span></li>`])}
+    <h3>Tham chiếu tới (FK ra)</h3>${li(outs.map(f=>`<li><code>${f[2]}</code> → ${L(f[3])}.<code>${f[4]}</code> ${oneToOne(f)?"<b>(1–1)</b>":"(n–1)"}<span class="cn">${f[0]}</span></li>`))}
+    <h3>Được tham chiếu bởi</h3>${li(ins.map(f=>`<li>${L(f[1])}.<code>${f[2]}</code> ${oneToOne(f)?"<b>(1–1)</b>":"(n–1)"}<span class="cn">${f[0]}</span></li>`))}
+    <h3>UNIQUE</h3>${li(t.uniques.map(u=>`<li><code>${esc(u[1])}</code><span class="cn">${u[0]}</span></li>`))}
+    <h3>CHECK</h3>${li(t.checks.map(c=>`<li><code>${esc(c[1])}</code><span class="cn">${c[0]}</span></li>`))}
+    <h3>DEFAULT</h3>${li(defs.map(c=>`<li><code>${c[0]}</code> = <code>${esc(c[3])}</code></li>`))}
+    <h3>NOT NULL</h3>${nn.length?`<p>${nn.map(x=>`<code>${x}</code>`).join(" ")}</p>`:`<p class="empty">Chỉ khoá chính</p>`}
+  </div>`;
+  document.getElementById("close").onclick=()=>select(null);
+  side.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const g=b.dataset.go;select(g);centerOn(g)});
+}
+
+/* ---------- Pan / zoom / drag ---------- */
+let view={x:0,y:0,s:1};
+function apply(){world.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`;document.getElementById("zLabel").textContent=Math.round(view.s*100)+"%"}
+function bounds(){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const n in T){a=Math.min(a,T[n].x);b=Math.min(b,T[n].y);c=Math.max(c,T[n].x+W);d=Math.max(d,T[n].y+HEAD+T[n].cols.length*ROW)}return{a,b,c,d}}
+function fit(){
+  const r=stage.getBoundingClientRect(), B=bounds();
+  const narrow=r.width<720, sideW=(!narrow&&!side.classList.contains("collapsed"))?340:0;
+  const aw=r.width-sideW-40, ah=r.height-90;
+  const s=Math.max(.25,Math.min(1.1,aw/(B.c-B.a),ah/(B.d-B.b)));
+  view.s=s; view.x=20+(aw-(B.c-B.a)*s)/2-B.a*s; view.y=20+(ah-(B.d-B.b)*s)/2-B.b*s; apply();
+}
+function centerOn(n){const r=stage.getBoundingClientRect();const t=T[n];const h=HEAD+t.cols.length*ROW;
+  view.x=r.width/2-(t.x+W/2)*view.s-(r.width>720?170:0); view.y=r.height/2-(t.y+h/2)*view.s; apply()}
+function zoomAt(f,cx,cy){const s=Math.max(.2,Math.min(2.5,view.s*f));const k=s/view.s;view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.s=s;apply()}
+
+let dragging=null; const pts=new Map(); let pinch=null;
+stage.addEventListener("pointerdown",e=>{
+  if(e.target.closest(".side,.tools"))return;
+  const card=e.target.closest(".tbl");
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  stage.setPointerCapture(e.pointerId);
+  if(pts.size===2){ // pinch
+    dragging=null; const [p,q]=[...pts.values()];
+    pinch={d:Math.hypot(p.x-q.x,p.y-q.y),s:view.s}; return;
+  }
+  if(card){const n=card.dataset.name;dragging={type:"card",n,sx:e.clientX,sy:e.clientY,ox:T[n].x,oy:T[n].y,moved:false};world.appendChild(card);}
+  else{dragging={type:"pan",sx:e.clientX,sy:e.clientY,ox:view.x,oy:view.y,moved:false};stage.classList.add("panning")}
+});
+stage.addEventListener("pointermove",e=>{
+  if(!pts.has(e.pointerId))return;
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&pts.size===2){const [p,q]=[...pts.values()];const r=stage.getBoundingClientRect();
+    const d=Math.hypot(p.x-q.x,p.y-q.y);zoomAt((pinch.s*d/pinch.d)/view.s,(p.x+q.x)/2-r.left,(p.y+q.y)/2-r.top);return}
+  if(!dragging)return;
+  const dx=e.clientX-dragging.sx, dy=e.clientY-dragging.sy;
+  if(Math.abs(dx)+Math.abs(dy)>3)dragging.moved=true;
+  if(dragging.type==="card"){const t=T[dragging.n];t.x=Math.round(dragging.ox+dx/view.s);t.y=Math.round(dragging.oy+dy/view.s);place(dragging.n);drawEdges();if(selected||dragging.moved)highlight(selected||dragging.n)}
+  else{view.x=dragging.ox+dx;view.y=dragging.oy+dy;apply()}
+});
+function end(e){
+  pts.delete(e.pointerId); if(pts.size<2)pinch=null;
+  if(!dragging)return;
+  const d=dragging; dragging=null; stage.classList.remove("panning");
+  if(d.type==="card"){ if(d.moved)savePos(); else select(selected===d.n?null:d.n); if(!selected)highlight(null); else highlight(selected);}
+  else if(!d.moved&&selected){select(null)}
+}
+stage.addEventListener("pointerup",end); stage.addEventListener("pointercancel",end);
+stage.addEventListener("wheel",e=>{if(e.target.closest(".side"))return;e.preventDefault();const r=stage.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+
+const mid=()=>{const r=stage.getBoundingClientRect();return[r.width/2,r.height/2]};
+document.getElementById("zIn").onclick=()=>zoomAt(1.2,...mid());
+document.getElementById("zOut").onclick=()=>zoomAt(1/1.2,...mid());
+document.getElementById("fit").onclick=fit;
+document.getElementById("reset").onclick=()=>{for(const n in T){T[n].x=DEFAULT_POS[n].x;T[n].y=DEFAULT_POS[n].y;place(n)}drawEdges();savePos();fit()};
+document.getElementById("info").onclick=()=>select(null);
+
+overview();
+if(window.innerWidth<720){side.classList.add("collapsed");side.innerHTML=""}
+requestAnimationFrame(fit);
+addEventListener("resize",()=>{if(!selected)fit()});
+</script>
+
+</body></html>
