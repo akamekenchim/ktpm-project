@@ -1,15 +1,37 @@
+package com.bluemoon.bluemoon_backend.repository;
 
+import com.bluemoon.bluemoon_backend.entity.Charge;
 
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 
-/*
-#	Đề nói gì	Dạng
-1	Xem các khoản phí của một hộ, kỳ mới nhất trước	đi xuyên quan hệ + OrderBy...Desc
-2	Danh sách phải thu của mọi hộ trong một kỳ (để gửi thông báo thu tiền)	findBy
-3	Kiểm tra charge (hộ, khoản, kỳ) đã sinh chưa, tránh sinh trùng khi chạy lại	existsBy 3 điều kiện
-4	Lấy đúng charge của (hộ, khoản, kỳ)	Optional 3 điều kiện
-5	Các charge của một khoản thu (thống kê theo khoản)	đi xuyên quan hệ
-6	Tổng số tiền phải thu trong một kỳ (thống kê)	@Query với SUM
-7	Các charge chưa đóng đủ trong một kỳ	@Query với subquery
-8	Các charge quá hạn chưa đóng đủ tại một ngày	@Query với subquery
-*/
+public interface ChargeRepository extends JpaRepository<Charge, Integer> {
+    List<Charge> findByHousehold_HouseholdIdOrderByPeriodDesc(int householdId);
+    List<Charge> findByPeriod(LocalDate period);
+    boolean existsByHousehold_HouseholdIdAndFee_FeeIdAndPeriod(int householdId, int feeId, LocalDate period);
+    Optional<Charge> findByHousehold_HouseholdIdAndFee_FeeIdAndPeriod(int householdId, int feeId, LocalDate period);
+    List<Charge> findByFee_FeeId(int feeId);
+    @Query ("""
+            select coalesce(sum(c.amountDue), 0L) from Charge c
+            where c.period = :per
+            """)
+    long sumAmountDueByPeriod(@Param("per") LocalDate per);
+    
+    @Query ("""
+            select c from Charge c
+            where c.period = :per and
+                c.amountDue > (select coalesce(sum(p.amount), 0L) from Payment p where p.charge = c)
+            """)
+    List <Charge> findUnpaidByPeriod(@Param ("per") LocalDate per);
+    @Query ("""
+            select c from Charge c
+            where c.amountDue > (select coalesce(sum(p.amount), 0L) from Payment p where p.charge = c) and c.dueDate < :date
+            """)
+    List <Charge> findOverdueUnpaid(@Param ("date") LocalDate date);
+}
+
