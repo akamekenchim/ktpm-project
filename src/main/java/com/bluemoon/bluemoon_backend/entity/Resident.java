@@ -11,7 +11,7 @@ public class Resident {
     @Column (name = "resident_id")
     private Integer residentId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "household_id", nullable = false)
     private Household household;
 

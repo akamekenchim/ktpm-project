@@ -10,7 +10,7 @@ public class Payment {
     @Column (name = "payment_id")
     private Integer paymentId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "charge_id", nullable = false)
     private Charge charge;
 
@@ -26,11 +26,11 @@ public class Payment {
     @Column (name = "receipt_no", length = 20, unique = true)
     private String receiptNo;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "collected_by")
     private UserAccount collectedBy;
 
-    @OneToOne 
+    @OneToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "bank_transaction_id", unique = true)
     private BankTransaction bankTransaction;
 

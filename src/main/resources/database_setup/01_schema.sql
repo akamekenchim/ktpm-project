@@ -149,14 +149,3 @@ create table bank_transaction(
     match_status varchar(20),
     received_at datetime
 );
-
-create table audit_log(
-    audit_log_id INT,
-    user_id INT,
-    action varchar(30),
-    entity_type varchar(30),
-    entity_id INT,
-    old_value text,
-    new_value text,
-    created_at datetime
-);

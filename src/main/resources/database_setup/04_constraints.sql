@@ -240,12 +240,3 @@ modify column received_at datetime not null default CURRENT_TIMESTAMP;
 alter table bank_transaction
 add constraint chk_bank_transaction_match_status
 check(match_status in ('UNPROCESSED', 'MATCHED', 'UNMATCHED'));
-
--- AUDIT_LOG --
-
-alter table audit_log
-modify column action varchar(30) not null;
-alter table audit_log
-modify column entity_type varchar(30) not null;
-alter table audit_log
-modify column created_at datetime not null default CURRENT_TIMESTAMP;

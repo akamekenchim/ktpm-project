@@ -10,7 +10,7 @@ public class ResidentChangeLog {
     @Column (name = "resident_log_id", nullable = false)
     private Integer residentLogId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "resident_id", nullable = false)
     private Resident resident;
 

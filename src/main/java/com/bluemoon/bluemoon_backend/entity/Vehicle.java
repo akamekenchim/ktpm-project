@@ -10,7 +10,7 @@ public class Vehicle {
     @Column (name = "vehicle_id")
     private Integer vehicleId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "household_id", nullable = false)
     private Household household;
 

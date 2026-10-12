@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 
+//quản lý thông tin các khoản thu”, “2. Tạo khoản thu
+
 public interface FeeRepository extends JpaRepository<Fee, Integer>{
     List<Fee> findByFeeNameContainingIgnoreCase(String feeName);
     boolean existsByFeeNameIgnoreCase(String feeName);

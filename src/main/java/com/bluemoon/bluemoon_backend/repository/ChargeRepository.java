@@ -10,6 +10,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+//quản lý thu phí”, “nắm được hiện trạng các khoản thu
+
 public interface ChargeRepository extends JpaRepository<Charge, Integer> {
     List<Charge> findByHousehold_HouseholdIdOrderByPeriodDesc(int householdId);
     List<Charge> findByPeriod(LocalDate period);

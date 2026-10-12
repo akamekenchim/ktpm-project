@@ -28,7 +28,7 @@ public class UserAccount {
     @Column (name = "role", length = 20, nullable = false)
     private String role;
 
-    @OneToOne 
+    @OneToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "resident_id", unique = true)
     private Resident resident;
 

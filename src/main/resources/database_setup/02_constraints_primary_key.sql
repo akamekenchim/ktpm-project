@@ -61,10 +61,4 @@ alter table bank_transaction
 add constraint pk_bank_transaction_id PRIMARY KEY (bank_transaction_id);
 alter table bank_transaction 
 MODIFY column bank_transaction_id int AUTO_INCREMENT;
--- PK for audit log table
-alter table audit_log
-add constraint pk_audit_log_id PRIMARY KEY (audit_log_id);
-alter table audit_log 
-MODIFY column audit_log_id int AUTO_INCREMENT;
-
 

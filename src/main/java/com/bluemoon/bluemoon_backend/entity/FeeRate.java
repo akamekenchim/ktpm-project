@@ -10,7 +10,7 @@ public class FeeRate {
     @Column (name = "fee_rate_id")
     private Integer feeRateId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "fee_id", nullable = false)
     private Fee fee;
 

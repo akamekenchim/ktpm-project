@@ -11,11 +11,11 @@ public class Charge {
     @Column (name = "charge_id")
     private Integer chargeId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "household_id", nullable = false)
     private Household household;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "fee_id", nullable = false)
     private Fee fee;
 
@@ -31,7 +31,7 @@ public class Charge {
     @Column (name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "created_by")
     private UserAccount createdBy;
 

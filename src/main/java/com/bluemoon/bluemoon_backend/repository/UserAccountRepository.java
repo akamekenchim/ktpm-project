@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
+//đăng nhập”, “1. Đăng kí tài khoản”, “thay đổi mật khẩu
+
 public interface UserAccountRepository extends JpaRepository <UserAccount, Integer>{
     Optional<UserAccount> findByUsername(String username);
     boolean existsByUsername(String username);
@@ -16,10 +18,3 @@ public interface UserAccountRepository extends JpaRepository <UserAccount, Integ
     Optional<UserAccount> findByUsernameAndEnabledTrue(String username);
 }
 
-
-
-/*
-
-5	Kiểm tra cư dân đã có tài khoản chưa	existsBy đi xuyên quan hệ
-6	Lọc tài khoản theo role	findBy → List
-7	Tìm theo username chỉ khi tài khoản đang bật	từ khóa mới True */

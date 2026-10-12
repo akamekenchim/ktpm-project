@@ -43,6 +43,3 @@ add constraint fk_payment_bank_transaction FOREIGN KEY (bank_transaction_id) REF
 
 alter table payment_request
 add constraint fk_payment_request_charge FOREIGN KEY (charge_id) REFERENCES charge(charge_id);
-
-alter table audit_log
-add constraint fk_audit_log_user_account FOREIGN KEY (user_id) REFERENCES user_account(user_id);

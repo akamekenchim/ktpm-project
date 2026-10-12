@@ -10,7 +10,7 @@ public class PaymentRequest {
     @Column (name = "payment_request_id")
     private Integer paymentRequestId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "charge_id", nullable = false)
     private Charge charge;
 

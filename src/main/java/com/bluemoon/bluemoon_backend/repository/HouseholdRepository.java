@@ -9,6 +9,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+// lập danh sách các khoản phí cần đóng với mỗi hộ gia đình
+
 public interface HouseholdRepository extends JpaRepository<Household, Integer>{
     Optional<Household> findByHouseholdCode(String householdCode);
     boolean existsByHouseholdCode(String householdCode);

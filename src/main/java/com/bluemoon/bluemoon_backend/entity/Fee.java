@@ -31,7 +31,7 @@ public class Fee {
     @Column (name = "status", length = 30, nullable = false)
     private String status = "ACTIVE";
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "created_by", nullable = false)
     private UserAccount createdBy;
 

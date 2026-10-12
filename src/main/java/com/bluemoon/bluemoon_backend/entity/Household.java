@@ -10,7 +10,7 @@ public class Household {
     @Column (name = "household_id")
     private Integer householdId;
 
-    @ManyToOne 
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn (name = "apartment_id", nullable = false)
     private Apartment apartment;
 
