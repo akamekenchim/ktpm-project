@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>BlueMoon ERD</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -131,7 +131,7 @@ svg.edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 <div class="bar">
   <div class="brand">
     <h1>Blue<span>Moon</span> · ERD</h1>
-    <small>project_ktpm · 13 bảng · 15 khoá ngoại</small>
+    <small>project_ktpm · 12 bảng · 14 khoá ngoại</small>
   </div>
   <div class="legend" aria-label="Chú thích">
     <span class="dom"><i class="sw" style="background:var(--pink)"></i>Cư trú</span>
@@ -198,10 +198,6 @@ const T = {
   ["resident_log_id","int","pk ai"],["resident_id","int","nn fk"],["change_type","varchar(20)","nn"],
   ["from_date","date","nn"],["to_date","date",""],["note","varchar(30)",""]],
   checks:[["chk_resident_log_to_date","to_date IS NULL OR to_date >= from_date"]],uniques:[]},
- audit_log:{dom:"sys",x:400,y:640,cols:[
-  ["audit_log_id","int","pk ai"],["user_id","int","fk"],["action","varchar(30)","nn"],["entity_type","varchar(30)","nn"],
-  ["entity_id","int",""],["old_value","text",""],["new_value","text",""],["created_at","datetime","nn","CURRENT_TIMESTAMP"]],
-  checks:[],uniques:[]},
  charge:{dom:"fin",x:760,y:40,cols:[
   ["charge_id","int","pk ai"],["household_id","int","nn fk"],["fee_id","int","nn fk"],["period","date","nn"],
   ["amount_due","bigint","nn"],["due_date","date",""],["created_at","datetime","nn","CURRENT_TIMESTAMP"],["created_by","int","fk"]],
@@ -254,13 +250,12 @@ const FK = [
  ["fk_payment_charge","payment","charge_id","charge","charge_id"],
  ["fk_payment_user_account","payment","collected_by","user_account","user_id"],
  ["fk_payment_bank_transaction","payment","bank_transaction_id","bank_transaction","bank_transaction_id"],
- ["fk_payment_request_charge","payment_request","charge_id","charge","charge_id"],
- ["fk_audit_log_user_account","audit_log","user_id","user_account","user_id"]
+ ["fk_payment_request_charge","payment_request","charge_id","charge","charge_id"]
 ];
 
 const W=290, HEAD=36, ROW=26;
 const DEFAULT_POS = Object.fromEntries(Object.entries(T).map(([k,v])=>[k,{x:v.x,y:v.y}]));
-const STORE="bluemoon-erd-pos-v1";
+const STORE="bluemoon-erd-pos-v2";
 try{const s=JSON.parse(localStorage.getItem(STORE)||"null"); if(s) for(const k in s) if(T[k]){T[k].x=s[k].x;T[k].y=s[k].y;}}catch(e){}
 function savePos(){try{localStorage.setItem(STORE,JSON.stringify(Object.fromEntries(Object.entries(T).map(([k,v])=>[k,{x:v.x,y:v.y}]))))}catch(e){}}
 
@@ -366,7 +361,7 @@ function overview(){
   const nChk=Object.values(T).reduce((a,t)=>a+t.checks.length,0);
   side.innerHTML=`<div class="hd"><div><h2>Tổng quan lược đồ</h2><span class="tag" style="background:var(--pink-soft);color:var(--pink)">project_ktpm</span></div><button class="x" id="close" aria-label="Đóng">×</button></div>
   <div class="hint">
-    <div class="stats"><div><strong>13</strong><span>bảng</span></div><div><strong>${nCols}</strong><span>cột</span></div><div><strong>${FK.length}</strong><span>khoá ngoại</span></div></div>
+    <div class="stats"><div><strong>${Object.keys(T).length}</strong><span>bảng</span></div><div><strong>${nCols}</strong><span>cột</span></div><div><strong>${FK.length}</strong><span>khoá ngoại</span></div></div>
     <p><b>Chạm/nhấn vào một bảng</b> để xem UNIQUE, CHECK, DEFAULT và các quan hệ của bảng đó. Rê chuột lên bảng để làm nổi các đường nối.</p>
     <p><b>Kéo bảng</b> để sắp xếp lại (vị trí được nhớ trên trình duyệt này). Kéo nền để di chuyển, cuộn chuột hoặc chụm hai ngón để phóng to/thu nhỏ.</p>
     <p>Có ${nChk} ràng buộc CHECK và 2 quan hệ 1–1: <code>user_account.resident_id</code> và <code>payment.bank_transaction_id</code> (FK kèm UNIQUE).</p>
