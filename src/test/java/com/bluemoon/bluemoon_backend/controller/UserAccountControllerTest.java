@@ -11,6 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+
+
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -83,5 +87,46 @@ class UserAccountControllerTest {
                .andExpect(status().isBadRequest())
                .andExpect(jsonPath("$.fieldErrors.username").exists())
                .andExpect(jsonPath("$.fieldErrors.role").exists());
+    }
+    
+    @Test
+    void changePassword_returns204_thenWrongOldReturns409() throws Exception {
+        String body = mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("TST-ctl-cp", "ADMIN")))
+                .andReturn().getResponse().getContentAsString();
+        String id = body.replaceAll(".*\"userId\":(\\d+).*", "$1");
+
+        mockMvc.perform(put("/api/users/" + id + "/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"oldPassword": "secret123", "newPassword": "newpass456"}
+                            """))
+                .andExpect(status().isNoContent());
+
+        // mật khẩu đã đổi → dùng lại "secret123" làm mật khẩu cũ phải bị từ chối
+        mockMvc.perform(put("/api/users/" + id + "/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"oldPassword": "secret123", "newPassword": "another789"}
+                            """))
+                .andExpect(status().isConflict());
+    }
+    @Test
+    void patchAccount_returns200_withUpdatedFields() throws Exception {
+        String body = mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("TST-ctl-up", "ADMIN")))
+                .andReturn().getResponse().getContentAsString();
+        String id = body.replaceAll(".*\"userId\":(\\d+).*", "$1");
+
+        mockMvc.perform(patch("/api/users/" + id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"phoneNumber": "0922222222"}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phoneNumber").value("0922222222"))
+                .andExpect(jsonPath("$.username").value("TST-ctl-up"));
     }
 }

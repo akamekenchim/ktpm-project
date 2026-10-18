@@ -1,7 +1,10 @@
 package com.bluemoon.bluemoon_backend.service;
 import java.util.Optional;
+
+import com.bluemoon.bluemoon_backend.dto.useraccount.ChangePasswordRequest;
 // DTO (bước 1)
 import com.bluemoon.bluemoon_backend.dto.useraccount.RegisterRequest;
+import com.bluemoon.bluemoon_backend.dto.useraccount.UpdateAccountRequest;
 import com.bluemoon.bluemoon_backend.dto.useraccount.UserAccountResponse;
 
 // Entity
@@ -78,5 +81,48 @@ public class UserAccountService {
             new NotFoundException("C-Cannot find the account with the specified ID TwT")
         );
         return UserAccountResponse.from(result);
+    }
+
+    @Transactional 
+    public void changePassword(int userId, ChangePasswordRequest req){
+        UserAccount u = userRepo.findById(userId).orElseThrow(
+            () -> new NotFoundException("C-Cannot find the account with the specified ID TwT")
+        );
+        boolean isMatch = encoder.matches(req.oldPassword(), u.getPasswordHash());
+        if(!isMatch){
+            throw new BusinessException("The passwords don't match!");
+        }
+        if((req.newPassword()).equals(req.oldPassword())){
+            throw new BusinessException("The old password matches the new one! Please choose a different password");
+        }
+
+        String encodedNewPassword = encoder.encode(req.newPassword());
+        u.setPasswordHash(encodedNewPassword);
+    }
+
+    @Transactional
+    public UserAccountResponse updateAccount(int userId, UpdateAccountRequest req) {
+        UserAccount u = userRepo.findById(userId).orElseThrow(
+            () -> new NotFoundException("C-Cannot find the account with the specified ID TwT")
+        );
+
+        if (req.fullName() != null) {
+            u.setFullName(req.fullName());
+        }
+
+        if (req.phoneNumber() != null) {
+            u.setPhoneNumber(req.phoneNumber());
+        }
+
+        if (req.email() != null) {
+            if(!(req.email().equals(u.getEmail()))){
+                if(userRepo.existsByEmail(req.email())){
+                    throw new BusinessException("This email has already been used by another user");
+                }
+            }
+            u.setEmail(req.email());
+        }
+
+        return UserAccountResponse.from(u);
     }
 }

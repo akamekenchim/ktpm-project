@@ -1,7 +1,9 @@
 package com.bluemoon.bluemoon_backend.service;
 
+import com.bluemoon.bluemoon_backend.dto.useraccount.ChangePasswordRequest;
 // DTO
 import com.bluemoon.bluemoon_backend.dto.useraccount.RegisterRequest;
+import com.bluemoon.bluemoon_backend.dto.useraccount.UpdateAccountRequest;
 import com.bluemoon.bluemoon_backend.dto.useraccount.UserAccountResponse;
 
 // Entity
@@ -197,5 +199,65 @@ class UserAccountServiceTest {
     void getById_missing_throwsNotFound() {
         assertThatThrownBy(() -> service.getById(-1))
                 .isInstanceOf(NotFoundException.class);
+    }
+        // =================================================================
+    // changePassword
+    // =================================================================
+
+    @Test
+    void changePassword_success() {
+        var res = service.register(adminReq("TST-cp1", null));   // mật khẩu "secret123"
+
+        service.changePassword(res.userId(), new ChangePasswordRequest("secret123", "newpass456"));
+
+        String hash = userRepo.findById(res.userId()).orElseThrow().getPasswordHash();
+        assertThat(encoder.matches("newpass456", hash)).isTrue();
+        assertThat(encoder.matches("secret123", hash)).isFalse();
+    }
+
+    @Test
+    void changePassword_wrongOld_throws() {
+        var res = service.register(adminReq("TST-cp2", null));
+
+        assertThatThrownBy(() -> service.changePassword(res.userId(),
+                new ChangePasswordRequest("SAI-ROI", "newpass456")))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void changePassword_sameAsOld_throws() {
+        var res = service.register(adminReq("TST-cp3", null));
+
+        assertThatThrownBy(() -> service.changePassword(res.userId(),
+                new ChangePasswordRequest("secret123", "secret123")))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void changePassword_missingUser_throwsNotFound() {
+        assertThatThrownBy(() -> service.changePassword(-1,
+                new ChangePasswordRequest("a", "newpass456")))
+                .isInstanceOf(NotFoundException.class);
+    }
+    @Test
+    void updateAccount_nullEmail_keepsOldEmail() {
+        var res = service.register(adminReq("TST-up3", "tst-up3@test.local"));
+
+        service.updateAccount(res.userId(), new UpdateAccountRequest("Ten", null, null));
+
+        assertThat(userRepo.findById(res.userId()).orElseThrow().getEmail())
+                .isEqualTo("tst-up3@test.local");
+    }
+
+    @Test
+    void updateAccount_onlyPhone_keepsOtherFields() {
+        var res = service.register(adminReq("TST-up4", "tst-up4@test.local"));   // fullName = "Test Admin"
+
+        var updated = service.updateAccount(res.userId(),
+                new UpdateAccountRequest(null, null, "0911111111"));
+
+        assertThat(updated.phoneNumber()).isEqualTo("0911111111");
+        assertThat(updated.fullName()).isEqualTo("Test Admin");
+        assertThat(updated.email()).isEqualTo("tst-up4@test.local");
     }
 }

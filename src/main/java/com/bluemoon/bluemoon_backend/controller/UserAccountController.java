@@ -1,6 +1,8 @@
 package com.bluemoon.bluemoon_backend.controller;
 
+import com.bluemoon.bluemoon_backend.dto.useraccount.ChangePasswordRequest;
 import com.bluemoon.bluemoon_backend.dto.useraccount.RegisterRequest;
+import com.bluemoon.bluemoon_backend.dto.useraccount.UpdateAccountRequest;
 import com.bluemoon.bluemoon_backend.dto.useraccount.UserAccountResponse;
 import com.bluemoon.bluemoon_backend.service.UserAccountService;
 import jakarta.validation.Valid;
@@ -28,5 +30,16 @@ public class UserAccountController {
     public ResponseEntity<UserAccountResponse> getById(@PathVariable int id) {
         UserAccountResponse found = service.getById(id);
         return ResponseEntity.ok(found);
+    }
+
+    @PutMapping("/{id}/password")
+    public ResponseEntity<Void> changePasswordById(@PathVariable int id, @Valid @RequestBody ChangePasswordRequest req){
+        service.changePassword(id, req);
+        return ResponseEntity.noContent().build();
+    }
+    @PatchMapping("/{id}")
+    public ResponseEntity<UserAccountResponse> updateInformationById(@PathVariable int id, @Valid @RequestBody UpdateAccountRequest req){
+        UserAccountResponse edited = service.updateAccount(id, req);
+        return ResponseEntity.ok(edited);
     }
 }
