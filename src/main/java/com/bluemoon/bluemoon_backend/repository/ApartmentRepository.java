@@ -15,7 +15,7 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Integer>{
     boolean existsByApartmentCode(String apartmentCode);
     List<Apartment> findByApartmentStatus(String apartmentStatus);
     long countByApartmentStatus(String status);
-    //List<Apartment> findByApartmentFloorOrderByApartmentCodeAsc(int apartmentFloor);
+    List<Apartment> findByApartmentFloorOrderByApartmentCodeAsc(int apartmentFloor);
     //List<Apartment> findByApartmentAreaBetween(BigDecimal min, BigDecimal max);
     //long countByApartmentStatusAndApartmentType(String status, String type);
     //long countByApartmentType(String type);
