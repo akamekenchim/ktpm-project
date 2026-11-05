@@ -167,8 +167,6 @@ check(amount_due >= 0);
 alter table payment
 add constraint uq_payment_receipt_no unique (receipt_no);
 alter table payment
-add constraint uq_payment_bank_transaction_id unique (bank_transaction_id);
-alter table payment
 modify column charge_id int not null;
 alter table payment
 modify column amount bigint not null;
@@ -201,42 +199,3 @@ check(vehicle_type in ('MOTORBIKE', 'CAR'));
 alter table vehicle
 add constraint chk_vehicle_status
 check(vehicle_status in ('ACTIVE', 'CANCELLED'));
-
--- PAYMENT_REQUEST --
-
-alter table payment_request
-add constraint uq_payment_request_payment_code unique (payment_code);
-alter table payment_request
-modify column charge_id int not null;
-alter table payment_request
-modify column payment_code varchar(30) not null;
-alter table payment_request
-modify column amount bigint not null;
-alter table payment_request
-modify column request_status varchar(20) not null default 'PENDING';
-alter table payment_request
-modify column created_at datetime not null default CURRENT_TIMESTAMP;
-alter table payment_request
-add constraint chk_payment_request_amount
-check(amount > 0);
-alter table payment_request
-add constraint chk_payment_request_status
-check(request_status in ('PENDING', 'PAID', 'EXPIRED'));
-
--- BANK_TRANSACTION --
-
-alter table bank_transaction
-add constraint uq_bank_transaction_provider_tx_id unique (provider_tx_id);
-alter table bank_transaction
-modify column provider_tx_id varchar(50) not null;
-alter table bank_transaction
-modify column amount bigint not null;
-alter table bank_transaction
-modify column transaction_date datetime not null;
-alter table bank_transaction
-modify column match_status varchar(20) not null default 'UNPROCESSED';
-alter table bank_transaction
-modify column received_at datetime not null default CURRENT_TIMESTAMP;
-alter table bank_transaction
-add constraint chk_bank_transaction_match_status
-check(match_status in ('UNPROCESSED', 'MATCHED', 'UNMATCHED'));

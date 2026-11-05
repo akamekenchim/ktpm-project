@@ -97,7 +97,6 @@ create table payment(
     method VARCHAR(20),
     receipt_no varchar(20),
     collected_by int,
-    bank_transaction_id int,
     note varchar(50)
 );
 
@@ -123,29 +122,4 @@ create table vehicle(
     brand varchar(30),
     registered_date date,
     vehicle_status varchar(20)
-);
-
-create table payment_request(
-    payment_request_id INT,
-    charge_id INT,
-    payment_code varchar(30),
-    amount BIGINT,
-    qr_content varchar(255),
-    request_status varchar(20),
-    created_at datetime,
-    expires_at datetime
-);
-
-create table bank_transaction(
-    bank_transaction_id INT,
-    provider_tx_id varchar(50),
-    reference_code varchar(50),
-    gateway varchar(30),
-    amount BIGINT,
-    content varchar(255),
-    transaction_date datetime,
-    transfer_type varchar(10),
-    raw_payload text,
-    match_status varchar(20),
-    received_at datetime
 );

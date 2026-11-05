@@ -25,9 +25,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
 
     boolean existsByReceiptNo(String receiptNo);
 
-    // Một giao dịch ngân hàng đã được ghi nhận thành payment chưa (chống ghi trùng)
-    boolean existsByBankTransaction_BankTransactionId(int bankTransactionId);
-
     // Các khoản thu trong khoảng thời gian [from, to) — nửa mở, xem giải thích trong tin nhắn
     List<Payment> findByPaidAtGreaterThanEqualAndPaidAtLessThanOrderByPaidAtAsc(LocalDateTime from,
                                                                                   LocalDateTime to);

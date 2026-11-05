@@ -30,9 +30,6 @@ public class Payment {
     @JoinColumn (name = "collected_by")
     private UserAccount collectedBy;
 
-    @OneToOne(fetch = FetchType.LAZY) 
-    @JoinColumn (name = "bank_transaction_id", unique = true)
-    private BankTransaction bankTransaction;
 
     @Column (name = "note", length = 50)
     private String note;
@@ -91,14 +88,6 @@ public class Payment {
 
     public void setCollectedBy(UserAccount collectedBy) {
         this.collectedBy = collectedBy;
-    }
-
-    public BankTransaction getBankTransaction() {
-        return bankTransaction;
-    }
-
-    public void setBankTransaction(BankTransaction bankTransaction) {
-        this.bankTransaction = bankTransaction;
     }
 
     public String getNote() {

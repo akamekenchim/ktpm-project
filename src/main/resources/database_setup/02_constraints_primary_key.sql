@@ -46,19 +46,9 @@ alter table user_account
 add constraint pk_user_id PRIMARY KEY (user_id);
 alter table user_account 
 MODIFY column user_id int AUTO_INCREMENT;
--- PK for payment_request table
-alter table payment_request
-add constraint pk_payment_request_id PRIMARY KEY (payment_request_id);
-alter table payment_request 
-MODIFY column payment_request_id int AUTO_INCREMENT;
 -- PK for vehicle table
 alter table vehicle
 add constraint pk_vehicle_id PRIMARY KEY (vehicle_id);
 alter table vehicle 
 MODIFY column vehicle_id int AUTO_INCREMENT;
--- PK for bank trans table
-alter table bank_transaction
-add constraint pk_bank_transaction_id PRIMARY KEY (bank_transaction_id);
-alter table bank_transaction 
-MODIFY column bank_transaction_id int AUTO_INCREMENT;
 
