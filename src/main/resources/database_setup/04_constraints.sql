@@ -31,6 +31,8 @@ add constraint uq_household_code unique (household_code);
 alter table household
 modify column apartment_id int not null;
 alter table household
+modify column move_in_date date NOT NULL;
+alter table household
 MODIFY column household_code varchar(15) not null;
 alter table household
 MODIFY column household_status varchar(20) not null default 'ACTIVE';
@@ -40,6 +42,8 @@ check(household_status in ('ACTIVE', 'MOVED_OUT'));
 alter table household
 add constraint chk_household_move_out_date
 check (move_out_date is null or move_out_date >= move_in_date);
+
+
 
 -- RESIDENT --
 

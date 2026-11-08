@@ -118,4 +118,18 @@ public class ApartmentService {
             throw new BusinessException("Floor " + floor + " must be of type " + expected + "!");
         }
     }
+
+    Apartment getEntityById(int id) {
+        return apartmentRepo.findById(id).orElseThrow(() ->
+            new NotFoundException("C-cannot find the apartment having the given ID..!")
+        );
+    }
+
+    void markOccupied(Apartment a) {
+        a.setApartmentStatus("OCCUPIED");
+    }
+
+    void markVacant(Apartment a) {
+        a.setApartmentStatus("VACANT");
+    }
 }

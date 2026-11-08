@@ -17,7 +17,7 @@ public class Household {
     @Column (name = "household_code", length = 15, nullable = false)
     private String householdCode;
     
-    @Column (name = "move_in_date")
+    @Column (name = "move_in_date", nullable = false)
     private LocalDate moveInDate;
 
     @Column (name = "move_out_date")

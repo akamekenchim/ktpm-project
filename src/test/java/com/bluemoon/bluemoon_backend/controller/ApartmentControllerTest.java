@@ -5,6 +5,8 @@ import com.bluemoon.bluemoon_backend.entity.Apartment;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
 import com.bluemoon.bluemoon_backend.exception.NotFoundException;
 import com.bluemoon.bluemoon_backend.service.ApartmentService;
+import com.bluemoon.bluemoon_backend.service.HouseholdService;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -26,6 +28,7 @@ class ApartmentControllerTest {
 
     @Autowired MockMvc mockMvc;
     @MockitoBean ApartmentService service;
+    @MockitoBean HouseholdService householdService;
 
     // Tạo response qua ApartmentResponse.from() để không phụ thuộc thứ tự constructor
     ApartmentResponse response(int id, String code, String type, String status) {
