@@ -131,7 +131,7 @@ svg.edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 <div class="bar">
   <div class="brand">
     <h1>Blue<span>Moon</span> · ERD</h1>
-    <small>project_ktpm · 12 bảng · 14 khoá ngoại</small>
+    <small>project_ktpm · 10 bảng · 12 khoá ngoại</small>
   </div>
   <div class="legend" aria-label="Chú thích">
     <span class="dom"><i class="sw" style="background:var(--pink)"></i>Cư trú</span>
@@ -202,12 +202,7 @@ const T = {
   ["charge_id","int","pk ai"],["household_id","int","nn fk"],["fee_id","int","nn fk"],["period","date","nn"],
   ["amount_due","bigint","nn"],["due_date","date",""],["created_at","datetime","nn","CURRENT_TIMESTAMP"],["created_by","int","fk"]],
   checks:[["chk_charge_amount_due","amount_due >= 0"]],uniques:[["uq_charge_household_fee_period","(household_id, fee_id, period)"]]},
- payment_request:{dom:"fin",x:760,y:340,cols:[
-  ["payment_request_id","int","pk ai"],["charge_id","int","nn fk"],["payment_code","varchar(30)","nn uq"],["amount","bigint","nn"],
-  ["qr_content","varchar(255)",""],["request_status","varchar(20)","nn","'PENDING'"],["created_at","datetime","nn","CURRENT_TIMESTAMP"],["expires_at","datetime",""]],
-  checks:[["chk_payment_request_amount","amount > 0"],["chk_payment_request_status","request_status IN ('PENDING','PAID','EXPIRED')"]],
-  uniques:[["uq_payment_request_payment_code","payment_code"]]},
- user_account:{dom:"sys",x:760,y:640,cols:[
+ user_account:{dom:"sys",x:760,y:340,cols:[
   ["user_id","int","pk ai"],["username","varchar(30)","nn uq"],["password_hash","varchar(128)","nn"],["full_name","varchar(50)",""],
   ["email","varchar(50)","uq"],["phone_number","varchar(17)",""],["role","varchar(20)","nn"],["resident_id","int","uq fk"],
   ["enabled","tinyint","nn","1"],["created_at","datetime","nn","CURRENT_TIMESTAMP"],["updated_at","datetime","nn","CURRENT_TIMESTAMP ON UPDATE"]],
@@ -215,9 +210,9 @@ const T = {
   uniques:[["uq_username","username"],["uq_email","email"],["uq_resident_id","resident_id"]]},
  payment:{dom:"fin",x:1120,y:40,cols:[
   ["payment_id","int","pk ai"],["charge_id","int","nn fk"],["amount","bigint","nn"],["paid_at","datetime","nn","CURRENT_TIMESTAMP"],
-  ["method","varchar(20)","nn"],["receipt_no","varchar(20)","uq"],["collected_by","int","fk"],["bank_transaction_id","int","uq fk"],["note","varchar(50)",""]],
+  ["method","varchar(20)","nn"],["receipt_no","varchar(20)","uq"],["collected_by","int","fk"],["note","varchar(50)",""]],
   checks:[["chk_payment_amount","amount > 0"],["chk_payment_method","method IN ('CASH','BANK_TRANSFER')"]],
-  uniques:[["uq_payment_receipt_no","receipt_no"],["uq_payment_bank_transaction_id","bank_transaction_id"]]},
+  uniques:[["uq_payment_receipt_no","receipt_no"]]},
  fee:{dom:"fin",x:1120,y:400,cols:[
   ["fee_id","int","pk ai"],["fee_name","varchar(50)","nn"],["fee_category","varchar(30)","nn"],["calc_method","varchar(30)","nn"],
   ["description","varchar(128)",""],["start_date","date","nn"],["end_date","date",""],["status","varchar(30)","nn","'ACTIVE'"],["created_by","int","nn fk"]],
@@ -227,13 +222,7 @@ const T = {
   ["fee_rate_id","int","pk ai"],["fee_id","int","nn fk"],["applies_to","varchar(30)","nn","'ALL'"],["amount","bigint","nn"],
   ["effective_from","date","nn"],["effective_to","date",""]],
   checks:[["chk_fee_rate_amount","amount >= 0"],["chk_fee_rate_effective_to","effective_to IS NULL OR effective_to >= effective_from"]],
-  uniques:[["uq_fee_rate_fee_applies_from","(fee_id, applies_to, effective_from)"]]},
- bank_transaction:{dom:"fin",x:1480,y:40,cols:[
-  ["bank_transaction_id","int","pk ai"],["provider_tx_id","varchar(50)","nn uq"],["reference_code","varchar(50)",""],["gateway","varchar(30)",""],
-  ["amount","bigint","nn"],["content","varchar(255)",""],["transaction_date","datetime","nn"],["transfer_type","varchar(10)",""],
-  ["raw_payload","text",""],["match_status","varchar(20)","nn","'UNPROCESSED'"],["received_at","datetime","nn","CURRENT_TIMESTAMP"]],
-  checks:[["chk_bank_transaction_match_status","match_status IN ('UNPROCESSED','MATCHED','UNMATCHED')"]],
-  uniques:[["uq_bank_transaction_provider_tx_id","provider_tx_id"]]}
+  uniques:[["uq_fee_rate_fee_applies_from","(fee_id, applies_to, effective_from)"]]}
 };
 // [constraint, fromTable, fromCol, toTable, toCol]
 const FK = [
@@ -248,14 +237,12 @@ const FK = [
  ["fk_charge_fee","charge","fee_id","fee","fee_id"],
  ["fk_charge_user_account","charge","created_by","user_account","user_id"],
  ["fk_payment_charge","payment","charge_id","charge","charge_id"],
- ["fk_payment_user_account","payment","collected_by","user_account","user_id"],
- ["fk_payment_bank_transaction","payment","bank_transaction_id","bank_transaction","bank_transaction_id"],
- ["fk_payment_request_charge","payment_request","charge_id","charge","charge_id"]
+ ["fk_payment_user_account","payment","collected_by","user_account","user_id"]
 ];
 
 const W=290, HEAD=36, ROW=26;
 const DEFAULT_POS = Object.fromEntries(Object.entries(T).map(([k,v])=>[k,{x:v.x,y:v.y}]));
-const STORE="bluemoon-erd-pos-v2";
+const STORE="bluemoon-erd-pos-v3";
 try{const s=JSON.parse(localStorage.getItem(STORE)||"null"); if(s) for(const k in s) if(T[k]){T[k].x=s[k].x;T[k].y=s[k].y;}}catch(e){}
 function savePos(){try{localStorage.setItem(STORE,JSON.stringify(Object.fromEntries(Object.entries(T).map(([k,v])=>[k,{x:v.x,y:v.y}]))))}catch(e){}}
 
@@ -364,7 +351,7 @@ function overview(){
     <div class="stats"><div><strong>${Object.keys(T).length}</strong><span>bảng</span></div><div><strong>${nCols}</strong><span>cột</span></div><div><strong>${FK.length}</strong><span>khoá ngoại</span></div></div>
     <p><b>Chạm/nhấn vào một bảng</b> để xem UNIQUE, CHECK, DEFAULT và các quan hệ của bảng đó. Rê chuột lên bảng để làm nổi các đường nối.</p>
     <p><b>Kéo bảng</b> để sắp xếp lại (vị trí được nhớ trên trình duyệt này). Kéo nền để di chuyển, cuộn chuột hoặc chụm hai ngón để phóng to/thu nhỏ.</p>
-    <p>Có ${nChk} ràng buộc CHECK và 2 quan hệ 1–1: <code>user_account.resident_id</code> và <code>payment.bank_transaction_id</code> (FK kèm UNIQUE).</p>
+    <p>Có ${nChk} ràng buộc CHECK và 1 quan hệ 1–1: <code>user_account.resident_id</code> (FK kèm UNIQUE).</p>
   </div>`;
   document.getElementById("close").onclick=()=>{side.classList.add("collapsed");side.innerHTML="";};
 }
