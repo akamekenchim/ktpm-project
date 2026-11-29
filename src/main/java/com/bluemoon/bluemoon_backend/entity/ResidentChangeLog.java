@@ -17,7 +17,7 @@ public class ResidentChangeLog {
     @Column (name = "change_type", length = 20, nullable = false)
     private String changeType;
 
-    @Column (name = "from_date")
+    @Column (name = "from_date", nullable = false)
     private LocalDate fromDate;
 
     @Column (name = "to_date")

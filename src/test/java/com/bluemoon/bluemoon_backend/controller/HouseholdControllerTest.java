@@ -4,10 +4,12 @@ import com.bluemoon.bluemoon_backend.dto.household.AddHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.household.HouseholdResponse;
 import com.bluemoon.bluemoon_backend.dto.household.MoveOutRequest;
 import com.bluemoon.bluemoon_backend.dto.household.UpdateHouseholdRequest;
+import com.bluemoon.bluemoon_backend.dto.resident.ResidentResponse;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
 import com.bluemoon.bluemoon_backend.exception.NotFoundException;
 import com.bluemoon.bluemoon_backend.service.ApartmentService;
 import com.bluemoon.bluemoon_backend.service.HouseholdService;
+import com.bluemoon.bluemoon_backend.service.ResidentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -40,6 +42,7 @@ class HouseholdControllerTest {
 
     @MockitoBean HouseholdService householdService;
     @MockitoBean ApartmentService apartmentService; // ApartmentController cần bean này
+    @MockitoBean ResidentService residentService;   // endpoint /{id}/residents của HouseholdController
 
     static final HouseholdResponse ACTIVE_H01 = new HouseholdResponse(
             1, 10, "H01", LocalDate.of(2024, 1, 1), null, "ACTIVE");
@@ -223,6 +226,22 @@ class HouseholdControllerTest {
     }
 
     // ---------------- endpoint theo căn hộ ----------------
+
+    @Test
+    void residentsOfHousehold_returnsList() throws Exception {
+        ResidentResponse resident = new ResidentResponse(
+                1, 1, "H01", "Nguyen Van A", LocalDate.of(1990, 5, 20), "MALE",
+                null, null, "Chu ho", "PERMANENT");
+        when(residentService.getByHousehold(1)).thenReturn(List.of(resident));
+
+        mvc.perform(get("/api/households/1/residents"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].fullName").value("Nguyen Van A"))
+                .andExpect(jsonPath("$[0].householdCode").value("H01"));
+
+        verify(residentService).getByHousehold(1);
+    }
 
     @Test
     void apartmentHistory_returnsList() throws Exception {

@@ -21,10 +21,12 @@ import com.bluemoon.bluemoon_backend.repository.HouseholdRepository;
 public class HouseholdService{
     private final HouseholdRepository householdRepo;
     private final ApartmentService apartmentService;
+    private final ResidentService residentService;
 
-    public HouseholdService(HouseholdRepository h, ApartmentService a){
+    public HouseholdService(HouseholdRepository h, ApartmentService a, ResidentService r){
         this.householdRepo = h;
         this.apartmentService = a;
+        this.residentService = r;
     }
 
     @Transactional 
@@ -96,7 +98,8 @@ public class HouseholdService{
         h.setMoveOutDate(req.moveOutDate());
         h.setHouseholdStatus("MOVED_OUT");
         apartmentService.markVacant(h.getApartment());
-        // TODO: cập nhật Resident và Vehicle khi hộ chuyển đi
+        // Hộ chuyển đi: toàn bộ nhân khẩu của hộ thành MOVED_OUT (xe do luồng Vehicle xử lý)
+        residentService.markMovedOutByHousehold(householdId);
 
         return HouseholdResponse.from(h);
     }

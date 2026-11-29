@@ -17,7 +17,9 @@ import com.bluemoon.bluemoon_backend.dto.household.AddHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.household.HouseholdResponse;
 import com.bluemoon.bluemoon_backend.dto.household.MoveOutRequest;
 import com.bluemoon.bluemoon_backend.dto.household.UpdateHouseholdRequest;
+import com.bluemoon.bluemoon_backend.dto.resident.ResidentResponse;
 import com.bluemoon.bluemoon_backend.service.HouseholdService;
+import com.bluemoon.bluemoon_backend.service.ResidentService;
 
 import jakarta.validation.Valid;
 
@@ -25,8 +27,11 @@ import jakarta.validation.Valid;
 @RequestMapping ("/api/households")
 public class HouseholdController {
     private final HouseholdService service;
-    public HouseholdController(HouseholdService hs){
+    private final ResidentService residentService;
+
+    public HouseholdController(HouseholdService hs, ResidentService rs){
         this.service = hs;
+        this.residentService = rs;
     }
 
     @PostMapping ()
@@ -71,5 +76,11 @@ public class HouseholdController {
         HouseholdResponse res = service.moveOut(householdId, req);
         return ResponseEntity.ok(res);
     }
-    
+
+    /** Nhân khẩu của một hộ; đặt ở controller của tài nguyên cha như /apartments/{id}/households. */
+    @GetMapping("/{id}/residents")
+    public ResponseEntity<List<ResidentResponse>> getResidents(@PathVariable("id") int householdId){
+        return ResponseEntity.ok(residentService.getByHousehold(householdId));
+    }
+
 }

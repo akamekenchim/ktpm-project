@@ -9,4 +9,5 @@ import java.util.List;
 public interface ResidentChangeLogRepository extends JpaRepository<ResidentChangeLog, Integer>{
     List<ResidentChangeLog> findByResident_ResidentIdOrderByFromDateDesc(int residentId);
     List<ResidentChangeLog> findByResident_ResidentIdAndChangeType(int residentId, String changeType);
+    boolean existsByResident_ResidentIdAndChangeTypeAndToDateIsNull(int residentId, String changeType);
 }
