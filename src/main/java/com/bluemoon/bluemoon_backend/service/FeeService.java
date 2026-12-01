@@ -51,7 +51,7 @@ public class FeeService {
 
     @Transactional
     public FeeResponse update(int feeId, UpdateFeeRequest req) {
-        Fee fee = findEntityById(feeId);
+        Fee fee = getEntityById(feeId);
         if (req.feeName() != null) {
             String feeName = req.feeName().trim();
             if (feeName.isEmpty()) {
@@ -75,7 +75,7 @@ public class FeeService {
 
     @Transactional
     public FeeResponse close(int feeId) {
-        Fee fee = findEntityById(feeId);
+        Fee fee = getEntityById(feeId);
         if ("CLOSED".equals(fee.getStatus())) {
             throw new BusinessException("Khoản thu đã đóng trước đó");
         }
@@ -85,7 +85,7 @@ public class FeeService {
 
     @Transactional(readOnly = true)
     public FeeResponse getById(int feeId) {
-        return FeeResponse.from(findEntityById(feeId));
+        return FeeResponse.from(getEntityById(feeId));
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +99,7 @@ public class FeeService {
         return feeRepo.findActiveBetween(start, end).stream().map(FeeResponse::from).toList();
     }
 
-    private Fee findEntityById(int feeId) {
+    Fee getEntityById(int feeId) {
         return feeRepo.findById(feeId).orElseThrow(() ->
                 new NotFoundException("Không tìm thấy khoản thu"));
     }

@@ -29,6 +29,9 @@ public class FeeRateService {
     @Transactional
     public FeeRateResponse addRate(int feeId, AddFeeRateRequest req) {
         Fee fee = findFeeById(feeId);
+        if ("CLOSED".equals(fee.getStatus())) {
+            throw new BusinessException("Khoản thu đã đóng, không thể thêm đơn giá");
+        }
         validateRateTarget(fee, req.appliesTo());
 
         List<FeeRate> openRates = feeRateRepo

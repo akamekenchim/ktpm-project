@@ -16,8 +16,8 @@ public interface FeeRateRepository extends JpaRepository <FeeRate, Integer>{
             int feeId, String appliesTo);
     @Query("""
             select fr from FeeRate fr
-            where fr.fee.feeId = :feeid and fr.fee.status = 'ACTIVE' and fr.appliesTo = :appto and fr.effectiveFrom <= :date and (fr.effectiveTo
-                is null or fr.effectiveTo >= :date)
+            where fr.fee.feeId = :feeid and fr.appliesTo = :appto and fr.effectiveFrom <= :date and (fr.effectiveTo
+                        is null or fr.effectiveTo >= :date)
                 ORDER BY fr.effectiveFrom DESC
             """)
     List<FeeRate> findEffectiveRates(@Param ("feeid") int feeId,
