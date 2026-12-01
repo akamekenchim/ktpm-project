@@ -1,0 +1,432 @@
+import { DollarSign, Lock, Plus, Search } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  ALLOWED_FEE_COMBINATIONS,
+  CALC_METHOD_LABEL,
+  FEE_CATEGORY_LABEL,
+  formatDate,
+  formatVnd,
+} from "@/lib/format";
+import { feeApi } from "@/mocks/api";
+import {
+  ApiError,
+  type AppliesTo,
+  type CalcMethod,
+  type FeeCategory,
+  type FeeRateResponse,
+  type FeeResponse,
+} from "@/types/api";
+
+export function FeesPage() {
+  const [fees, setFees] = useState<FeeResponse[]>([]);
+  const [search, setSearch] = useState("");
+  const [catFilter, setCatFilter] = useState("ALL");
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [feeName, setFeeName] = useState("");
+  const [feeCategory, setFeeCategory] = useState<FeeCategory>("MANDATORY");
+  const [calcMethod, setCalcMethod] = useState<CalcMethod>("PER_M2");
+  const [description, setDescription] = useState("");
+  const [startDate, setStartDate] = useState("2026-12-01");
+
+  const [closeTarget, setCloseTarget] = useState<FeeResponse | null>(null);
+
+  const [rateTarget, setRateTarget] = useState<FeeResponse | null>(null);
+  const [rates, setRates] = useState<FeeRateResponse[]>([]);
+  const [appliesTo, setAppliesTo] = useState<AppliesTo>("ALL");
+  const [rateAmount, setRateAmount] = useState("");
+  const [effectiveFrom, setEffectiveFrom] = useState("2027-01-01");
+
+  const load = useCallback(async () => {
+    const data = await feeApi.search({
+      name: search,
+      category: catFilter === "ALL" ? undefined : catFilter,
+    });
+    setFees(data);
+  }, [search, catFilter]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleCategoryChange = (cat: FeeCategory) => {
+    setFeeCategory(cat);
+    setCalcMethod(ALLOWED_FEE_COMBINATIONS[cat][0]);
+  };
+
+  const handleAddFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await feeApi.add({
+        feeName,
+        feeCategory,
+        calcMethod,
+        description: description || null,
+        startDate,
+      });
+      toast.success("Đã tạo khoản thu mới");
+      setAddOpen(false);
+      setFeeName("");
+      setDescription("");
+      load();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tạo khoản thu");
+    }
+  };
+
+  const handleCloseFee = async () => {
+    if (!closeTarget) return;
+    try {
+      await feeApi.close(closeTarget.feeId);
+      toast.success(`Đã đóng khoản thu ${closeTarget.feeName}`);
+      setCloseTarget(null);
+      load();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể đóng khoản thu");
+    }
+  };
+
+  const openRates = async (fee: FeeResponse) => {
+    setRateTarget(fee);
+    setAppliesTo(fee.calcMethod === "PER_VEHICLE" ? "MOTORBIKE" : "ALL");
+    const data = await feeApi.getRates(fee.feeId);
+    setRates(data);
+  };
+
+  const handleAddRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rateTarget) return;
+    try {
+      await feeApi.addRate(rateTarget.feeId, {
+        appliesTo,
+        amount: Number(rateAmount),
+        effectiveFrom,
+      });
+      toast.success("Đã thêm đơn giá mới (tự đóng mức giá cũ)");
+      setRateAmount("");
+      const data = await feeApi.getRates(rateTarget.feeId);
+      setRates(data);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể thêm đơn giá");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">Khoản thu &amp; Đơn giá</h2>
+          <p className="text-muted-foreground text-sm">
+            Quản lý các khoản thu bắt buộc, thu hộ, tự nguyện và lịch sử đơn giá theo thời gian
+          </p>
+        </div>
+        <Button onClick={() => setAddOpen(true)}>
+          <Plus className="mr-2 size-4" />
+          Tạo khoản thu
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
+          <CardTitle className="text-base">Danh mục khoản thu ({fees.length})</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
+              <Input
+                className="w-48 pl-8"
+                placeholder="Tìm tên khoản thu..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <Select value={catFilter} onValueChange={setCatFilter}>
+              <SelectTrigger className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Tất cả phân loại</SelectItem>
+                <SelectItem value="MANDATORY">Bắt buộc</SelectItem>
+                <SelectItem value="COLLECTION_ON_BEHALF">Thu hộ</SelectItem>
+                <SelectItem value="VOLUNTARY">Tự nguyện</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tên khoản thu</TableHead>
+                <TableHead>Phân loại</TableHead>
+                <TableHead>Cách tính</TableHead>
+                <TableHead>Ngày bắt đầu</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead className="text-right">Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {fees.map((f) => (
+                <TableRow key={f.feeId}>
+                  <TableCell>
+                    <div className="font-medium">{f.feeName}</div>
+                    <div className="text-muted-foreground text-xs">{f.description || "—"}</div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{FEE_CATEGORY_LABEL[f.feeCategory]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-sm">{CALC_METHOD_LABEL[f.calcMethod]}</TableCell>
+                  <TableCell>{formatDate(f.startDate)}</TableCell>
+                  <TableCell>
+                    <Badge variant={f.status === "ACTIVE" ? "default" : "secondary"}>
+                      {f.status === "ACTIVE" ? "Đang mở" : "Đã đóng"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1">
+                      {f.calcMethod !== "MANUAL" && (
+                        <Button variant="outline" size="sm" onClick={() => openRates(f)}>
+                          <DollarSign className="mr-1 size-3.5" />
+                          Đơn giá
+                        </Button>
+                      )}
+                      {f.status === "ACTIVE" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive"
+                          title="Đóng khoản thu"
+                          onClick={() => setCloseTarget(f)}
+                        >
+                          <Lock className="size-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Tạo khoản thu mới</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleAddFee} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Tên khoản thu</Label>
+              <Input value={feeName} onChange={(e) => setFeeName(e.target.value)} required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Phân loại</Label>
+                <Select
+                  value={feeCategory}
+                  onValueChange={(v) => handleCategoryChange(v as FeeCategory)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MANDATORY">Bắt buộc</SelectItem>
+                    <SelectItem value="COLLECTION_ON_BEHALF">Thu hộ</SelectItem>
+                    <SelectItem value="VOLUNTARY">Tự nguyện</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Cách tính</Label>
+                <Select value={calcMethod} onValueChange={(v) => setCalcMethod(v as CalcMethod)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ALLOWED_FEE_COMBINATIONS[feeCategory].map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {CALC_METHOD_LABEL[m]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Ngày bắt đầu</Label>
+              <Input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Mô tả</Label>
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+                Hủy
+              </Button>
+              <Button type="submit">Tạo khoản thu</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={Boolean(closeTarget)} onOpenChange={(o) => !o && setCloseTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Đóng khoản thu "{closeTarget?.feeName}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Khoản thu đã đóng sẽ không thể sinh công nợ mới ở các kỳ tiếp theo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction onClick={handleCloseFee}>Xác nhận đóng</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Sheet open={Boolean(rateTarget)} onOpenChange={(o) => !o && setRateTarget(null)}>
+        <SheetContent className="overflow-y-auto sm:max-w-xl">
+          <SheetHeader>
+            <SheetTitle>Đơn giá — {rateTarget?.feeName}</SheetTitle>
+            <SheetDescription>
+              Cách tính: {rateTarget ? CALC_METHOD_LABEL[rateTarget.calcMethod] : ""}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="mt-6 space-y-6">
+            <Alert>
+              <AlertDescription>
+                Khi thêm đơn giá mới, hệ thống tự động đóng mức giá đang mở của cùng đối tượng vào
+                ngày liền trước.
+              </AlertDescription>
+            </Alert>
+
+            <form onSubmit={handleAddRate} className="grid grid-cols-3 items-end gap-2 rounded-lg border p-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Đối tượng</Label>
+                <Select value={appliesTo} onValueChange={(v) => setAppliesTo(v as AppliesTo)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rateTarget?.calcMethod === "PER_VEHICLE" ? (
+                      <>
+                        <SelectItem value="MOTORBIKE">MOTORBIKE</SelectItem>
+                        <SelectItem value="CAR">CAR</SelectItem>
+                      </>
+                    ) : (
+                      <SelectItem value="ALL">ALL</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Đơn giá (VNĐ)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={rateAmount}
+                  onChange={(e) => setRateAmount(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Hiệu lực từ</Label>
+                <Input
+                  type="date"
+                  value={effectiveFrom}
+                  onChange={(e) => setEffectiveFrom(e.target.value)}
+                  required
+                />
+              </div>
+              <Button type="submit" size="sm" className="col-span-3 mt-1">
+                Thêm mức giá mới
+              </Button>
+            </form>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Đối tượng</TableHead>
+                  <TableHead className="text-right">Đơn giá</TableHead>
+                  <TableHead>Hiệu lực từ</TableHead>
+                  <TableHead>Đến ngày</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rates.map((r) => (
+                  <TableRow key={r.feeRateId}>
+                    <TableCell>
+                      <Badge variant="outline">{r.appliesTo}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-semibold">{formatVnd(r.amount)}</TableCell>
+                    <TableCell>{formatDate(r.effectiveFrom)}</TableCell>
+                    <TableCell>
+                      {r.effectiveTo ? (
+                        formatDate(r.effectiveTo)
+                      ) : (
+                        <Badge variant="default">Đang áp dụng</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
