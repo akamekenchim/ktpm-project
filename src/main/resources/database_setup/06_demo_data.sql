@@ -33,7 +33,7 @@ insert into fee_rate (fee_rate_id, fee_id, applies_to, amount, effective_from, e
 
 -- CĂN HỘ (4 căn có người ở, 3 căn trống để demo thêm hộ) --
 insert into apartment (apartment_id, apartment_code, apartment_floor, apartment_area, apartment_type, apartment_status, note) values
-(101, 'P501',  5,  70.00,  'RESIDENTIAL', 'OCCUPIED', null),
+(101, 'P601',  6,  70.00,  'RESIDENTIAL', 'OCCUPIED', null),
 (102, 'P802',  8,  85.50,  'RESIDENTIAL', 'OCCUPIED', null),
 (103, 'P1203', 12, 60.00,  'RESIDENTIAL', 'OCCUPIED', null),
 (104, 'P3001', 30, 180.00, 'PENTHOUSE',   'OCCUPIED', null),
@@ -43,7 +43,7 @@ insert into apartment (apartment_id, apartment_code, apartment_floor, apartment_
 
 -- HỘ GIA ĐÌNH --
 insert into household (household_id, apartment_id, household_code, move_in_date, move_out_date, household_status) values
-(101, 101, 'HK-P501',  '2025-02-10', null,         'ACTIVE'),
+(101, 101, 'HK-P601',  '2025-02-10', null,         'ACTIVE'),
 (102, 102, 'HK-P802',  '2025-03-15', null,         'ACTIVE'),
 (103, 103, 'HK-P1203', '2025-06-01', null,         'ACTIVE'),
 (104, 104, 'HK-P3001', '2025-08-20', null,         'ACTIVE'),
