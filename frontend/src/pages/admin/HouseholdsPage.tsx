@@ -1,10 +1,11 @@
-import { Eye, LogOut, Pencil, Plus, Search } from "lucide-react";
+import { Eye, LogOut, Pencil, Plus, Search, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -72,6 +73,8 @@ export function HouseholdsPage() {
 
   const [moveOutTarget, setMoveOutTarget] = useState<HouseholdResponse | null>(null);
   const [moveOutDate, setMoveOutDate] = useState(() => toIsoDate());
+
+  const [undoTarget, setUndoTarget] = useState<HouseholdResponse | null>(null);
 
   const [detailTarget, setDetailTarget] = useState<HouseholdResponse | null>(null);
   const [detailResidents, setDetailResidents] = useState<ResidentResponse[]>([]);
@@ -282,6 +285,16 @@ export function HouseholdsPage() {
                           <LogOut className="size-4" />
                         </Button>
                       )}
+                      {hh.householdStatus === "MOVED_OUT" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Hoàn tác chuyển đi"
+                          onClick={() => setUndoTarget(hh)}
+                        >
+                          <Undo2 className="size-4" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -306,7 +319,7 @@ export function HouseholdsPage() {
               <div className="space-y-2">
                 <Label>Chọn căn hộ trống</Label>
                 <Select value={aptId} onValueChange={setAptId}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Chọn căn hộ" />
                   </SelectTrigger>
                   <SelectContent>
@@ -424,6 +437,14 @@ export function HouseholdsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {undoTarget && (
+        <UndoMoveOutDialog
+          household={undoTarget}
+          onClose={() => setUndoTarget(null)}
+          onDone={load}
+        />
+      )}
 
       {/* Sheet Chi tiết hộ */}
       <Sheet open={Boolean(detailTarget)} onOpenChange={(o) => !o && setDetailTarget(null)}>
@@ -544,5 +565,129 @@ export function HouseholdsPage() {
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+/** Backend không biết ai/xe nào đã rời từ trước khi hộ chuyển đi, nên người dùng chọn mục cần khôi phục. */
+function UndoMoveOutDialog({
+  household,
+  onClose,
+  onDone,
+}: {
+  household: HouseholdResponse;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [items, setItems] = useState<{
+    residents: ResidentResponse[];
+    vehicles: VehicleResponse[];
+  } | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [residentIds, setResidentIds] = useState<number[]>([]);
+  const [vehicleIds, setVehicleIds] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      residentApi.search(undefined, "MOVED_OUT", household.householdId),
+      vehicleApi.getAll({ householdId: household.householdId, status: "CANCELLED" }),
+    ])
+      .then(([residents, vehicles]) => {
+        if (cancelled) return;
+        setItems({ residents, vehicles });
+        setResidentIds(residents.map((r) => r.residentId));
+        setVehicleIds(vehicles.map((v) => v.vehicleId));
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setLoadError(err instanceof ApiError ? err.message : "Không thể tải nhân khẩu và xe của hộ");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [household.householdId]);
+
+  const toggle = (ids: number[], id: number) =>
+    ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!items || busy) return;
+    setBusy(true);
+    try {
+      await householdApi.undoMoveOut(household.householdId, { residentIds, vehicleIds });
+      toast.success(`Đã hoàn tác chuyển đi của hộ ${household.householdCode}`);
+      onClose();
+      onDone();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể hoàn tác chuyển đi");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Hoàn tác chuyển đi — {household.householdCode}</DialogTitle>
+        </DialogHeader>
+        <Alert>
+          <AlertDescription>
+            Hộ sẽ trở lại căn {household.apartmentCode}. Hãy bỏ chọn những người đã rời đi và xe đã
+            hủy từ trước khi hộ chuyển đi.
+          </AlertDescription>
+        </Alert>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {loadError ? (
+            <p className="text-destructive text-sm">{loadError}</p>
+          ) : !items ? (
+            <p className="text-muted-foreground text-sm">Đang tải danh sách...</p>
+          ) : (
+            <div className="max-h-80 space-y-4 overflow-y-auto">
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Nhân khẩu</p>
+                {items.residents.length === 0 && (
+                  <p className="text-muted-foreground text-sm">Không có nhân khẩu nào.</p>
+                )}
+                {items.residents.map((r) => (
+                  <Label key={r.residentId} className="font-normal">
+                    <Checkbox
+                      checked={residentIds.includes(r.residentId)}
+                      onCheckedChange={() => setResidentIds((ids) => toggle(ids, r.residentId))}
+                    />
+                    {r.fullName} ({r.relationToOwner})
+                  </Label>
+                ))}
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Xe</p>
+                {items.vehicles.length === 0 && (
+                  <p className="text-muted-foreground text-sm">Không có xe nào.</p>
+                )}
+                {items.vehicles.map((v) => (
+                  <Label key={v.vehicleId} className="font-normal">
+                    <Checkbox
+                      checked={vehicleIds.includes(v.vehicleId)}
+                      onCheckedChange={() => setVehicleIds((ids) => toggle(ids, v.vehicleId))}
+                    />
+                    {v.plateNumber} ({v.vehicleType === "CAR" ? "Ô tô" : "Xe máy"})
+                  </Label>
+                ))}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Hủy
+            </Button>
+            <Button type="submit" disabled={!items || busy}>
+              {busy ? "Đang lưu..." : "Xác nhận hoàn tác"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

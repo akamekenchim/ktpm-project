@@ -243,7 +243,7 @@ export function ApartmentsPage() {
 
       {/* Dialog Thêm */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Thêm căn hộ mới</DialogTitle>
           </DialogHeader>
@@ -286,7 +286,7 @@ export function ApartmentsPage() {
               <div className="space-y-2">
                 <Label>Loại căn hộ</Label>
                 <Select value={type} onValueChange={(v) => setType(v as ApartmentType)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

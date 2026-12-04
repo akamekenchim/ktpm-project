@@ -82,6 +82,16 @@ public class FeeService {
         return FeeResponse.from(fee);
     }
 
+    @Transactional
+    public FeeResponse reopen(int feeId) {
+        Fee fee = getEntityById(feeId);
+        if ("ACTIVE".equals(fee.getStatus())) {
+            throw new BusinessException("Khoản thu đang mở");
+        }
+        fee.setStatus("ACTIVE");
+        return FeeResponse.from(fee);
+    }
+
     @Transactional(readOnly = true)
     public FeeResponse getById(int feeId) {
         return FeeResponse.from(getEntityById(feeId));

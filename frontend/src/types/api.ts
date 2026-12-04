@@ -124,6 +124,11 @@ export interface MoveOutRequest {
   moveOutDate: string;
 }
 
+export interface UndoMoveOutRequest {
+  residentIds: number[];
+  vehicleIds: number[];
+}
+
 // ---------------- Resident & ChangeLog ----------------
 export type Gender = "MALE" | "FEMALE" | "OTHER";
 export type ResidentStatus = "PERMANENT" | "TEMPORARY" | "ABSENT" | "MOVED_OUT";
@@ -258,6 +263,11 @@ export interface AddFeeRateRequest {
   appliesTo: AppliesTo;
   amount: number;
   effectiveFrom: string;
+}
+
+export interface UpdateFeeRateRequest {
+  amount?: number;
+  effectiveFrom?: string;
 }
 
 // ---------------- Charge ----------------

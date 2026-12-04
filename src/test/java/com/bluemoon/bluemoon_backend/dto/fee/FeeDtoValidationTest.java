@@ -131,4 +131,18 @@ class FeeDtoValidationTest {
             assertThat(r.endDateProvided()).isTrue();
         }
     }
+
+    @Nested
+    class UpdateFeeRateRequestTests {
+        @Test
+        void missingFieldsAndZeroAmount_areValid() {
+            assertThat(errorFields(new UpdateFeeRateRequest(null, null))).isEmpty();
+            assertThat(errorFields(new UpdateFeeRateRequest(0L, START))).isEmpty();
+        }
+
+        @Test
+        void negativeAmount_isRejected() {
+            assertThat(errorFields(new UpdateFeeRateRequest(-1L, null))).containsExactly("amount");
+        }
+    }
 }

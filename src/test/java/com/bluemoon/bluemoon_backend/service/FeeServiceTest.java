@@ -260,6 +260,32 @@ class FeeServiceTest {
     }
 
     @Nested
+    class Reopen {
+        @Test
+        void closedFee_becomesActive_andEndDateKept() {
+            Fee f = fee(1, "A", "VOLUNTARY", "MANUAL", "CLOSED");
+            LocalDate end = f.getEndDate();
+            when(feeRepo.findById(1)).thenReturn(Optional.of(f));
+
+            assertThat(service.reopen(1).status()).isEqualTo("ACTIVE");
+            assertThat(f.getStatus()).isEqualTo("ACTIVE");
+            assertThat(f.getEndDate()).isEqualTo(end);
+        }
+
+        @Test
+        void reopeningActive_throwsBusiness() {
+            when(feeRepo.findById(1)).thenReturn(Optional.of(fee(1, "A", "VOLUNTARY", "MANUAL", "ACTIVE")));
+            assertThatThrownBy(() -> service.reopen(1)).isInstanceOf(BusinessException.class);
+        }
+
+        @Test
+        void missingFee_throwsNotFound() {
+            when(feeRepo.findById(1)).thenReturn(Optional.empty());
+            assertThatThrownBy(() -> service.reopen(1)).isInstanceOf(NotFoundException.class);
+        }
+    }
+
+    @Nested
     class Queries {
         @Test
         void getById_foundAndMissing() {

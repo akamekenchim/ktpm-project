@@ -31,9 +31,11 @@ import {
   type PeriodStatsResponse,
   type RegisterRequest,
   type ResidentResponse,
+  type UndoMoveOutRequest,
   type UpdateAccountRequest,
   type UpdateApartmentRequest,
   type UpdateChargeRequest,
+  type UpdateFeeRateRequest,
   type UpdateFeeRequest,
   type UpdateHouseholdRequest,
   type UpdateResidentRequest,
@@ -192,6 +194,14 @@ export const householdApi = {
       codes
     );
   },
+
+  async undoMoveOut(householdId: number, req: UndoMoveOutRequest): Promise<HouseholdResponse> {
+    const codes = await getApartmentCodes();
+    return toHousehold(
+      await http.post<HouseholdDto>(`/api/households/${householdId}/undo-move-out`, req),
+      codes
+    );
+  },
 };
 
 // =====================================================================
@@ -279,10 +289,16 @@ export const feeApi = {
 
   close: (feeId: number) => http.post<FeeResponse>(`/api/fees/${feeId}/close`),
 
+  reopen: (feeId: number) => http.post<FeeResponse>(`/api/fees/${feeId}/reopen`),
+
   getRates: (feeId: number) => http.get<FeeRateResponse[]>(`/api/fees/${feeId}/rates`),
 
   addRate: (feeId: number, req: AddFeeRateRequest) =>
     http.post<FeeRateResponse>(`/api/fees/${feeId}/rates`, req),
+
+  /** Bỏ qua field = giữ nguyên. */
+  updateRate: (feeId: number, rateId: number, req: UpdateFeeRateRequest) =>
+    http.patch<FeeRateResponse>(`/api/fees/${feeId}/rates/${rateId}`, req),
 };
 
 // =====================================================================

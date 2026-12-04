@@ -9,21 +9,29 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.bluemoon.bluemoon_backend.dto.fee.AddFeeRateRequest;
 import com.bluemoon.bluemoon_backend.dto.fee.FeeRateResponse;
+import com.bluemoon.bluemoon_backend.dto.fee.UpdateFeeRateRequest;
 import com.bluemoon.bluemoon_backend.entity.Fee;
 import com.bluemoon.bluemoon_backend.entity.FeeRate;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
 import com.bluemoon.bluemoon_backend.exception.NotFoundException;
+import com.bluemoon.bluemoon_backend.repository.ChargeRepository;
 import com.bluemoon.bluemoon_backend.repository.FeeRateRepository;
 import com.bluemoon.bluemoon_backend.repository.FeeRepository;
 
+/**
+ * Chỉ ĐỌC ChargeRepository (không inject ChargeService) vì ChargeService đã inject
+ * FeeRateService; inject hai chiều sẽ gây vòng phụ thuộc.
+ */
 @Service
 public class FeeRateService {
     private final FeeRateRepository feeRateRepo;
     private final FeeRepository feeRepo;
+    private final ChargeRepository chargeRepo;
 
-    public FeeRateService(FeeRateRepository feeRateRepo, FeeRepository feeRepo) {
+    public FeeRateService(FeeRateRepository feeRateRepo, FeeRepository feeRepo, ChargeRepository chargeRepo) {
         this.feeRateRepo = feeRateRepo;
         this.feeRepo = feeRepo;
+        this.chargeRepo = chargeRepo;
     }
 
     @Transactional
@@ -57,6 +65,34 @@ public class FeeRateService {
         return FeeRateResponse.from(feeRateRepo.save(rate));
     }
 
+    /** Sửa đơn giá nhập sai, chỉ khi giá chưa được dùng để tính công nợ. */
+    @Transactional
+    public FeeRateResponse updateRate(int feeId, int rateId, UpdateFeeRateRequest req) {
+        Fee fee = findFeeById(feeId);
+        FeeRate rate = feeRateRepo.findById(rateId)
+                .filter(r -> r.getFee().getFeeId().equals(feeId))
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn giá của khoản thu này"));
+        if ("CLOSED".equals(fee.getStatus())) {
+            throw new BusinessException("Khoản thu đã đóng, không thể sửa đơn giá");
+        }
+
+        LocalDate oldFrom = rate.getEffectiveFrom();
+        LocalDate newFrom = req.effectiveFrom() == null ? oldFrom : req.effectiveFrom();
+        LocalDate usedFrom = newFrom.isBefore(oldFrom) ? newFrom : oldFrom;
+        LocalDate usedTo = rate.getEffectiveTo() == null ? LocalDate.of(9999, 12, 31) : rate.getEffectiveTo();
+        if (chargeRepo.existsByFee_FeeIdAndPeriodBetween(feeId, usedFrom, usedTo)) {
+            throw new BusinessException("Đơn giá đã được dùng để tính công nợ, không thể sửa");
+        }
+
+        if (!newFrom.equals(oldFrom)) {
+            changeEffectiveFrom(rate, newFrom);
+        }
+        if (req.amount() != null) {
+            rate.setAmount(req.amount());
+        }
+        return FeeRateResponse.from(rate);
+    }
+
     @Transactional(readOnly = true)
     public List<FeeRateResponse> getRates(int feeId) {
         findFeeById(feeId);
@@ -75,6 +111,26 @@ public class FeeRateService {
     public Optional<Long> findEffectiveAmount(int feeId, String appliesTo, LocalDate date) {
         return feeRateRepo.findEffectiveRates(feeId, appliesTo, date).stream()
                 .findFirst().map(FeeRate::getAmount);
+    }
+
+    /** Dời ngày hiệu lực của mức giá đang mở và nối lại ngày kết thúc của mức liền trước. */
+    private void changeEffectiveFrom(FeeRate rate, LocalDate newFrom) {
+        if (rate.getEffectiveTo() != null) {
+            throw new BusinessException("Chỉ sửa được ngày hiệu lực của mức giá đang mở");
+        }
+        // Danh sách mới nhất trước: phần tử đầu tiên cũ hơn là mức liền trước
+        Optional<FeeRate> previous = feeRateRepo
+                .findByFee_FeeIdOrderByEffectiveFromDesc(rate.getFee().getFeeId()).stream()
+                .filter(r -> r.getAppliesTo().equals(rate.getAppliesTo())
+                        && r.getEffectiveFrom().isBefore(rate.getEffectiveFrom()))
+                .findFirst();
+        if (previous.isPresent()) {
+            if (!newFrom.isAfter(previous.get().getEffectiveFrom())) {
+                throw new BusinessException("Ngày hiệu lực mới phải sau ngày hiệu lực của mức giá liền trước");
+            }
+            previous.get().setEffectiveTo(newFrom.minusDays(1));
+        }
+        rate.setEffectiveFrom(newFrom);
     }
 
     private Fee findFeeById(int feeId) {

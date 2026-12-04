@@ -18,6 +18,7 @@ import com.bluemoon.bluemoon_backend.dto.fee.AddFeeRateRequest;
 import com.bluemoon.bluemoon_backend.dto.fee.AddFeeRequest;
 import com.bluemoon.bluemoon_backend.dto.fee.FeeRateResponse;
 import com.bluemoon.bluemoon_backend.dto.fee.FeeResponse;
+import com.bluemoon.bluemoon_backend.dto.fee.UpdateFeeRateRequest;
 import com.bluemoon.bluemoon_backend.dto.fee.UpdateFeeRequest;
 import com.bluemoon.bluemoon_backend.service.FeeRateService;
 import com.bluemoon.bluemoon_backend.service.FeeService;
@@ -64,10 +65,21 @@ public class FeeController {
         return ResponseEntity.ok(feeService.close(id));
     }
 
+    @PostMapping("/{id}/reopen")
+    public ResponseEntity<FeeResponse> reopen(@PathVariable int id) {
+        return ResponseEntity.ok(feeService.reopen(id));
+    }
+
     @PostMapping("/{id}/rates")
     public ResponseEntity<FeeRateResponse> addRate(@PathVariable int id,
                                                    @Valid @RequestBody AddFeeRateRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(feeRateService.addRate(id, req));
+    }
+
+    @PatchMapping("/{feeId}/rates/{rateId}")
+    public ResponseEntity<FeeRateResponse> updateRate(@PathVariable int feeId, @PathVariable int rateId,
+                                                      @Valid @RequestBody UpdateFeeRateRequest req) {
+        return ResponseEntity.ok(feeRateService.updateRate(feeId, rateId, req));
     }
 
     @GetMapping("/{id}/rates")

@@ -249,7 +249,7 @@ export function VehiclesPage() {
       </Card>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Đăng ký phương tiện</DialogTitle>
           </DialogHeader>
@@ -257,7 +257,7 @@ export function VehiclesPage() {
             <div className="space-y-1.5">
               <Label>Hộ gia đình</Label>
               <Select value={hhId} onValueChange={setHhId}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -283,7 +283,7 @@ export function VehiclesPage() {
               <div className="space-y-1.5">
                 <Label>Loại xe</Label>
                 <Select value={vType} onValueChange={(v) => setVType(v as VehicleType)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

@@ -181,7 +181,7 @@ export function UsersPage() {
       </Card>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Tạo tài khoản mới</DialogTitle>
           </DialogHeader>
@@ -212,7 +212,7 @@ export function UsersPage() {
               <div className="space-y-1.5">
                 <Label>Vai trò</Label>
                 <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -225,7 +225,7 @@ export function UsersPage() {
                 <div className="space-y-1.5">
                   <Label>Gắn nhân khẩu</Label>
                   <Select value={residentId} onValueChange={setResidentId}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Chọn nhân khẩu" />
                     </SelectTrigger>
                     <SelectContent>

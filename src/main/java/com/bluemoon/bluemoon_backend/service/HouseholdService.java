@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bluemoon.bluemoon_backend.dto.household.AddHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.household.HouseholdResponse;
 import com.bluemoon.bluemoon_backend.dto.household.MoveOutRequest;
+import com.bluemoon.bluemoon_backend.dto.household.UndoMoveOutRequest;
 import com.bluemoon.bluemoon_backend.dto.household.UpdateHouseholdRequest;
 import com.bluemoon.bluemoon_backend.entity.Apartment;
 import com.bluemoon.bluemoon_backend.entity.Household;
@@ -107,6 +108,35 @@ public class HouseholdService{
         return HouseholdResponse.from(h);
     }
 
+    /**
+     * Hoàn tác chuyển đi. DB không lưu trạng thái trước khi chuyển đi nên người dùng chọn
+     * nhân khẩu và xe cần khôi phục. Không đụng công nợ, phiếu thu, lịch sử biến đổi.
+     */
+    @Transactional
+    public HouseholdResponse undoMoveOut(int householdId, UndoMoveOutRequest req){
+        Household h = findEntityById(householdId);
+
+        if(!"MOVED_OUT".equals(h.getHouseholdStatus())){
+            throw new BusinessException("Hộ gia đình chưa chuyển đi, không có gì để hoàn tác");
+        }
+        int apartmentId = h.getApartment().getApartmentId();
+        if(householdRepo.existsByApartment_ApartmentIdAndHouseholdStatus(apartmentId, "ACTIVE")){
+            throw new BusinessException("Căn hộ này đang có hộ gia đình ở");
+        }
+        if(householdRepo.findByApartment_ApartmentIdOrderByMoveInDateDesc(apartmentId).stream()
+                .anyMatch(other -> movedInAfter(other, h))){
+            throw new BusinessException("Căn hộ đã có hộ khác chuyển vào sau khi hộ này chuyển đi, không thể hoàn tác");
+        }
+
+        residentService.restoreByHousehold(householdId, req.residentIds());
+        vehicleService.restoreByHousehold(householdId, req.vehicleIds());
+        h.setHouseholdStatus("ACTIVE");
+        h.setMoveOutDate(null);
+        apartmentService.markOccupied(h.getApartment());
+
+        return HouseholdResponse.from(h);
+    }
+
     @Transactional
     public HouseholdResponse update(int householdId, UpdateHouseholdRequest req){
         Household h = findEntityById(householdId);
@@ -157,6 +187,12 @@ public class HouseholdService{
         return householdRepo.findById(householdId).orElseThrow(() ->
             new NotFoundException("Không tìm thấy hộ gia đình")
         );
+    }
+
+    /** Các hộ cùng căn không ở chồng thời gian; cùng ngày chuyển vào thì hộ tạo sau là hộ vào sau. */
+    private boolean movedInAfter(Household other, Household h){
+        int byDate = other.getMoveInDate().compareTo(h.getMoveInDate());
+        return byDate > 0 || (byDate == 0 && other.getHouseholdId() > h.getHouseholdId());
     }
 
     private void validateMoveInDate(Household h, LocalDate moveInDate){

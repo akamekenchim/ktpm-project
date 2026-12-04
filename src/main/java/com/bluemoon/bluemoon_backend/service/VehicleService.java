@@ -2,7 +2,10 @@ package com.bluemoon.bluemoon_backend.service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,6 +128,22 @@ public class VehicleService {
     public void cancelByHousehold(int householdId){
         for(Vehicle v : vehicleRepo.findByHousehold_HouseholdIdAndVehicleStatus(householdId, "ACTIVE")){
             v.setVehicleStatus("CANCELLED");
+        }
+    }
+
+    /** Cho Household: hoàn tác chuyển đi, đăng ký lại các xe được chọn. */
+    @Transactional
+    public void restoreByHousehold(int householdId, Collection<Integer> vehicleIds){
+        Set<Integer> ids = new HashSet<>(vehicleIds);
+        List<Vehicle> selected = vehicleRepo
+                .findByHousehold_HouseholdIdAndVehicleStatus(householdId, "CANCELLED").stream()
+                .filter(v -> ids.contains(v.getVehicleId()))
+                .toList();
+        if(selected.size() != ids.size()){
+            throw new BusinessException("Có xe không thuộc hộ này hoặc không ở trạng thái đã hủy");
+        }
+        for(Vehicle v : selected){
+            v.setVehicleStatus("ACTIVE");
         }
     }
 

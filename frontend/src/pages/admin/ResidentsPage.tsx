@@ -341,7 +341,7 @@ export function ResidentsPage() {
 
       {/* Dialog Thêm */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Thêm nhân khẩu mới</DialogTitle>
           </DialogHeader>
@@ -349,7 +349,7 @@ export function ResidentsPage() {
             <div className="space-y-1.5">
               <Label>Hộ gia đình</Label>
               <Select value={hhId} onValueChange={setHhId}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -394,7 +394,7 @@ export function ResidentsPage() {
               <div className="space-y-1.5">
                 <Label>Giới tính</Label>
                 <Select value={gender} onValueChange={(v) => setGender(v as Gender)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -427,7 +427,7 @@ export function ResidentsPage() {
                   value={resStatus}
                   onValueChange={(v) => setResStatus(v as "PERMANENT" | "TEMPORARY")}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -451,7 +451,7 @@ export function ResidentsPage() {
 
       {/* Dialog Sửa */}
       <Dialog open={Boolean(editTarget)} onOpenChange={(o) => !o && setEditTarget(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Sửa thông tin nhân khẩu</DialogTitle>
           </DialogHeader>
@@ -588,7 +588,7 @@ export function ResidentsPage() {
             <div className="space-y-1.5">
               <Label>Loại biến đổi</Label>
               <Select value={changeType} onValueChange={(v) => setChangeType(v as ChangeType)}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

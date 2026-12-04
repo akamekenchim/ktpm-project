@@ -230,6 +230,70 @@ class FullFlowIntegrationTest {
         assertThat((String) read(again, "$.phoneNumber")).isEqualTo("0900000001");
     }
 
+    @Test
+    void undoMoveOut() throws Exception {
+        int h = household("A", "60.00");
+        int[] people = new int[3];
+        for (int i = 0; i < people.length; i++) {
+            people[i] = read(call(201, "POST", "/api/residents", admin, """
+                {"householdId":%d,"fullName":"Cư dân %d","relationToOwner":"Con"}""".formatted(h, i)), "$.residentId");
+        }
+        call(201, "POST", "/api/resident-changes", admin, """
+            {"residentId":%d,"changeType":"TAM_VANG","fromDate":"2024-05-01"}""".formatted(people[1]));
+        int car = read(call(201, "POST", "/api/vehicles", admin, """
+            {"householdId":%d,"plateNumber":"U%s","vehicleType":"CAR"}""".formatted(h, s)), "$.vehicleId");
+        call(200, "POST", "/api/households/" + h + "/move-out", admin, "{\"moveOutDate\":\"2025-12-31\"}");
+        em.flush();
+        em.clear();
+
+        String url = "/api/households/" + h + "/undo-move-out";
+        call(409, "POST", url, admin, "{\"residentIds\":[%d,-1],\"vehicleIds\":[]}".formatted(people[0]));
+        call(200, "POST", url, admin, "{\"residentIds\":[%d,%d],\"vehicleIds\":[%d]}"
+                .formatted(people[0], people[1], car));
+        em.flush();
+        em.clear();
+
+        String household = call(200, "GET", "/api/households/" + h, admin, null);
+        assertThat((String) read(household, "$.householdStatus")).isEqualTo("ACTIVE");
+        assertThat((Object) read(household, "$.moveOutDate")).isNull();
+        assertThat(call(200, "GET", "/api/apartments/" + read(household, "$.apartmentId"), admin, null))
+                .contains("OCCUPIED");
+        String[] expected = {"PERMANENT", "ABSENT", "MOVED_OUT"};
+        for (int i = 0; i < people.length; i++) {
+            assertThat((String) read(call(200, "GET", "/api/residents/" + people[i], admin, null), "$.residentStatus"))
+                    .isEqualTo(expected[i]);
+        }
+        assertThat(call(200, "GET", "/api/vehicles/" + car, admin, null)).contains("\"vehicleStatus\":\"ACTIVE\"");
+        call(409, "POST", url, admin, "{\"residentIds\":[],\"vehicleIds\":[]}");
+    }
+
+    @Test
+    void updateFeeRate() throws Exception {
+        int h = household("A", "60.00");
+        int f = fee("SUA", "MANDATORY", "FIXED");
+        rate(f, "ALL", 1000);
+        int open = read(call(201, "POST", "/api/fees/" + f + "/rates", admin, """
+            {"appliesTo":"ALL","amount":2000,"effectiveFrom":"2025-07-01"}"""), "$.feeRateId");
+        String url = "/api/fees/" + f + "/rates/" + open;
+        em.flush();
+        em.clear();
+
+        call(409, "PATCH", url, admin, "{\"effectiveFrom\":\"2024-01-01\"}");   // trùng ngày mức liền trước
+        call(200, "PATCH", url, admin, "{\"amount\":3000,\"effectiveFrom\":\"2025-06-01\"}");
+        em.flush();
+        em.clear();
+        String rates = call(200, "GET", "/api/fees/" + f + "/rates", admin, null);
+        assertThat((Integer) read(rates, "$[0].amount")).isEqualTo(3000);
+        assertThat((String) read(rates, "$[0].effectiveFrom")).isEqualTo("2025-06-01");
+        assertThat((String) read(rates, "$[1].effectiveTo")).isEqualTo("2025-05-31");
+
+        // Sinh công nợ đúng ngày đầu hiệu lực: mức mới bị khóa, mức cũ chưa dùng vẫn sửa được
+        call(200, "POST", "/api/charges/generate", admin, "{\"period\":\"" + PERIOD + "\"}");
+        assertThat(amount(call(200, "GET", "/api/households/" + h + "/charges", admin, null), f)).isEqualTo(3000);
+        call(409, "PATCH", url, admin, "{\"amount\":4000}");
+        call(200, "PATCH", "/api/fees/" + f + "/rates/" + read(rates, "$[1].feeRateId"), admin, "{\"amount\":1500}");
+    }
+
     // ---- hàm phụ ----
     private int household(String prefix, String area) throws Exception {
         int apt = read(call(201, "POST", "/api/apartments", admin, """

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -152,6 +154,28 @@ class HouseholdDtoValidationTest {
             assertThat(r.moveInDate()).isEqualTo(LocalDate.of(2024, 1, 1));
             assertThat(r.moveOutDate()).isEqualTo(LocalDate.of(2024, 6, 30));
             assertThat(r.householdStatus()).isEqualTo("MOVED_OUT");
+        }
+    }
+
+    @Nested
+    class UndoMoveOutRequestTests {
+
+        @Test
+        void emptyOrFilledLists_areAccepted() {
+            assertThat(errorFields(new UndoMoveOutRequest(List.of(), List.of()))).isEmpty();
+            assertThat(errorFields(new UndoMoveOutRequest(List.of(1, 1), List.of(2)))).isEmpty();
+        }
+
+        @Test
+        void nullLists_areRejected() {
+            assertThat(errorFields(new UndoMoveOutRequest(null, null)))
+                    .containsExactlyInAnyOrder("residentIds", "vehicleIds");
+        }
+
+        @Test
+        void nullElements_areRejected() {
+            assertThat(errorFields(new UndoMoveOutRequest(Arrays.asList(1, null), Arrays.asList((Integer) null))))
+                    .hasSize(2);
         }
     }
 }

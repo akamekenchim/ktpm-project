@@ -1,6 +1,6 @@
 # Tiến độ BlueMoon (cập nhật 2026-12-04)
 
-`./mvnw test`: 593 pass, 0 fail, 0 skip. Trong đó `FullFlowIntegrationTest` và `BluemoonBackendApplicationTests` cần MySQL đang chạy.
+`./mvnw test`: 635 pass, 0 fail, 0 skip. Trong đó `FullFlowIntegrationTest` và `BluemoonBackendApplicationTests` cần MySQL đang chạy.
 
 ## Vehicle, Fee + FeeRate, Charge, Payment, Thống kê — xong
 - Endpoint: đúng mục 1, 4, 6, 7, 8 của tài liệu thiết kế.
@@ -35,6 +35,9 @@
 - Cư dân chỉ xem công nợ và lịch sử nộp của hộ mình, đúng quyết định đã chốt.
 
 ## Bổ sung sau khi đối chiếu đề
+- Mở lại khoản thu đã đóng: `POST /api/fees/{id}/reopen` (ADMIN) và nút mở khóa ở màn hình Khoản thu. Ngoài thiết kế, làm theo yêu cầu người dùng.
+- Hoàn tác hộ chuyển đi: `POST /api/households/{id}/undo-move-out` (ADMIN), người dùng chọn nhân khẩu và xe cần khôi phục. Từ chối (409) nếu căn hộ đã có hộ khác vào sau. Ngoài thiết kế. `ResidentService` đọc `ResidentChangeLogRepository` để tránh vòng phụ thuộc.
+- Sửa đơn giá nhập sai: `PATCH /api/fees/{feeId}/rates/{rateId}` (ADMIN), chỉ khi chưa có công nợ dùng giá đó. Ngoài thiết kế. `FeeRateService` đọc `ChargeRepository` để tránh vòng phụ thuộc.
 - Người đã chuyển đi quay lại hoặc sang căn khác: thêm nhân khẩu bằng CCCD cũ thì hồ sơ cũ được kích hoạt lại và gán hộ mới (lệch thiết kế: trước đây trả 409). CCCD của người đang ở vẫn 409. Lịch sử biến đổi cũ được giữ; bản ghi tạm vắng/tạm trú chưa kết thúc từ trước vẫn còn mở.
 - Thông báo lỗi của backend đã chuyển hết sang tiếng Việt.
 - Thông báo thu tiền: phiếu in được cho từng hộ theo kỳ ở màn hình Công nợ; cư dân thấy nhắc nợ ở trang chủ. Không gửi email/tin nhắn.

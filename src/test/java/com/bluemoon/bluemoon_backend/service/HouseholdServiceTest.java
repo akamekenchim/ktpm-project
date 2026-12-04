@@ -3,6 +3,7 @@ package com.bluemoon.bluemoon_backend.service;
 import com.bluemoon.bluemoon_backend.dto.household.AddHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.household.HouseholdResponse;
 import com.bluemoon.bluemoon_backend.dto.household.MoveOutRequest;
+import com.bluemoon.bluemoon_backend.dto.household.UndoMoveOutRequest;
 import com.bluemoon.bluemoon_backend.dto.household.UpdateHouseholdRequest;
 import com.bluemoon.bluemoon_backend.entity.Apartment;
 import com.bluemoon.bluemoon_backend.entity.Household;
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -418,6 +420,94 @@ class HouseholdServiceTest {
 
             assertThatThrownBy(() -> service.update(9, new UpdateHouseholdRequest("H99", null)))
                     .isInstanceOf(NotFoundException.class);
+        }
+    }
+
+    // =================================================================
+    // undoMoveOut
+    // =================================================================
+    @Nested
+    class UndoMoveOut {
+
+        final UndoMoveOutRequest req = new UndoMoveOutRequest(List.of(1, 2), List.of(3));
+
+        void assertRejected(Household h) {
+            LocalDate out = h.getMoveOutDate();
+            assertThatThrownBy(() -> service.undoMoveOut(h.getHouseholdId(), req))
+                    .isInstanceOf(BusinessException.class);
+            assertThat(h.getMoveOutDate()).isEqualTo(out);
+            verify(apartmentService, never()).markOccupied(any());
+            verify(residentService, never()).restoreByHousehold(anyInt(), any());
+            verify(vehicleService, never()).restoreByHousehold(anyInt(), any());
+        }
+
+        @Test
+        void lastHouseholdOfApartment_isRestored() {
+            Household before = household(1, "H01", "MOVED_OUT", JAN_1, JUN_30);
+            Household h = household(2, "H02", "MOVED_OUT", JUN_30, JUL_15);
+            when(householdRepo.findById(2)).thenReturn(Optional.of(h));
+            when(householdRepo.findByApartment_ApartmentIdOrderByMoveInDateDesc(10)).thenReturn(List.of(h, before));
+
+            HouseholdResponse res = service.undoMoveOut(2, req);
+
+            assertThat(res.householdStatus()).isEqualTo("ACTIVE");
+            assertThat(res.moveOutDate()).isNull();
+            verify(apartmentService).markOccupied(apt);
+            verify(residentService).restoreByHousehold(2, List.of(1, 2));
+            verify(vehicleService).restoreByHousehold(2, List.of(3));
+        }
+
+        @Test
+        void notFound_throws404() {
+            when(householdRepo.findById(9)).thenReturn(Optional.empty());
+            assertThatThrownBy(() -> service.undoMoveOut(9, req)).isInstanceOf(NotFoundException.class);
+        }
+
+        @Test
+        void activeHousehold_throws() {
+            Household h = household(1, "H01", "ACTIVE", JAN_1, null);
+            when(householdRepo.findById(1)).thenReturn(Optional.of(h));
+            assertRejected(h);
+        }
+
+        @Test
+        void apartmentHasActiveHousehold_throws() {
+            Household h = household(1, "H01", "MOVED_OUT", JAN_1, JUN_30);
+            when(householdRepo.findById(1)).thenReturn(Optional.of(h));
+            when(householdRepo.existsByApartment_ApartmentIdAndHouseholdStatus(10, "ACTIVE")).thenReturn(true);
+            assertRejected(h);
+        }
+
+        @Test
+        void laterHouseholdAlreadyGone_stillThrows() {
+            Household h = household(1, "H01", "MOVED_OUT", JAN_1, JUN_30);
+            Household later = household(2, "H02", "MOVED_OUT", JUN_30, JUL_15); // vào đúng ngày hộ trước đi
+            when(householdRepo.findById(1)).thenReturn(Optional.of(h));
+            when(householdRepo.findByApartment_ApartmentIdOrderByMoveInDateDesc(10)).thenReturn(List.of(later, h));
+            assertRejected(h);
+        }
+
+        @Test
+        void sameMoveInDay_householdCreatedLaterCountsAsLater() {
+            Household first = household(1, "H01", "MOVED_OUT", JAN_1, JAN_1);
+            Household second = household(2, "H02", "MOVED_OUT", JAN_1, JAN_1);
+            when(householdRepo.findById(1)).thenReturn(Optional.of(first));
+            when(householdRepo.findById(2)).thenReturn(Optional.of(second));
+            when(householdRepo.findByApartment_ApartmentIdOrderByMoveInDateDesc(10)).thenReturn(List.of(first, second));
+
+            assertRejected(first);
+            assertThat(service.undoMoveOut(2, req).householdStatus()).isEqualTo("ACTIVE");
+        }
+
+        @Test
+        void invalidVehicle_propagatesSoTransactionRollsBack() {
+            Household h = household(1, "H01", "MOVED_OUT", JAN_1, JUN_30);
+            when(householdRepo.findById(1)).thenReturn(Optional.of(h));
+            when(householdRepo.findByApartment_ApartmentIdOrderByMoveInDateDesc(10)).thenReturn(List.of(h));
+            doThrow(new BusinessException("x")).when(vehicleService).restoreByHousehold(1, List.of(3));
+
+            assertThatThrownBy(() -> service.undoMoveOut(1, req)).isInstanceOf(BusinessException.class);
+            assertThat(h.getHouseholdStatus()).isEqualTo("MOVED_OUT");
         }
     }
 }

@@ -5,9 +5,11 @@ import com.bluemoon.bluemoon_backend.dto.resident.ResidentResponse;
 import com.bluemoon.bluemoon_backend.dto.resident.UpdateResidentRequest;
 import com.bluemoon.bluemoon_backend.entity.Household;
 import com.bluemoon.bluemoon_backend.entity.Resident;
+import com.bluemoon.bluemoon_backend.entity.ResidentChangeLog;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
 import com.bluemoon.bluemoon_backend.exception.NotFoundException;
 import com.bluemoon.bluemoon_backend.repository.HouseholdRepository;
+import com.bluemoon.bluemoon_backend.repository.ResidentChangeLogRepository;
 import com.bluemoon.bluemoon_backend.repository.ResidentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -40,6 +42,7 @@ class ResidentServiceTest {
 
     @Mock ResidentRepository residentRepo;
     @Mock HouseholdRepository householdRepo;
+    @Mock ResidentChangeLogRepository changeLogRepo;
     @InjectMocks ResidentService service;
 
     static final LocalDate DOB = LocalDate.of(1990, 5, 20);
@@ -482,6 +485,76 @@ class ResidentServiceTest {
             assertThat(old.getResidentStatus()).isEqualTo("MOVED_OUT");
             assertThat(old.getHousehold()).isSameAs(oldH);
             assertThat(old.getFullName()).isEqualTo("Nguyễn Văn A");
+        }
+    }
+
+    // =================================================================
+    // restoreByHousehold (hoàn tác chuyển đi)
+    // =================================================================
+    @Nested
+    class RestoreByHousehold {
+
+        final Household h = household(10, "H01", "MOVED_OUT");
+        final Resident a = resident(1, h, "A", null, "MOVED_OUT");
+        final Resident b = resident(2, h, "B", null, "MOVED_OUT");
+
+        ResidentChangeLog log(int id, String type, LocalDate from, LocalDate to) {
+            ResidentChangeLog l = new ResidentChangeLog();
+            l.setResidentLogId(id);
+            l.setChangeType(type);
+            l.setFromDate(from);
+            l.setToDate(to);
+            return l;
+        }
+
+        String statusAfterRestore(ResidentChangeLog... logs) {
+            a.setResidentStatus("MOVED_OUT");
+            when(residentRepo.findByHousehold_HouseholdId(10)).thenReturn(List.of(a, b));
+            when(changeLogRepo.findByResident_ResidentIdOrderByFromDateDesc(1)).thenReturn(List.of(logs));
+            service.restoreByHousehold(10, List.of(1, 1)); // trùng id coi như một
+            assertThat(b.getResidentStatus()).isEqualTo("MOVED_OUT"); // không chọn thì giữ nguyên
+            return a.getResidentStatus();
+        }
+
+        @Test
+        void statusComesFromNewestOpenLog() {
+            LocalDate d = LocalDate.of(2024, 1, 1);
+            LocalDate today = LocalDate.now();
+            assertThat(statusAfterRestore()).isEqualTo("PERMANENT");
+            assertThat(statusAfterRestore(log(1, "CHUYEN_DEN", d, null))).isEqualTo("PERMANENT");
+            assertThat(statusAfterRestore(log(1, "TAM_VANG", d, null))).isEqualTo("ABSENT");
+            assertThat(statusAfterRestore(log(1, "TAM_TRU", d, null))).isEqualTo("TEMPORARY");
+            assertThat(statusAfterRestore(log(1, "TAM_VANG", d, today))).isEqualTo("PERMANENT");
+            assertThat(statusAfterRestore(log(1, "TAM_VANG", d, today.plusDays(1)))).isEqualTo("ABSENT");
+            // Có cả hai: theo bản ghi mới nhất; cùng ngày thì bản ghi tạo sau
+            assertThat(statusAfterRestore(log(1, "TAM_TRU", d.plusDays(1), null), log(2, "TAM_VANG", d, null)))
+                    .isEqualTo("TEMPORARY");
+            assertThat(statusAfterRestore(log(1, "TAM_TRU", d, null), log(2, "TAM_VANG", d, null)))
+                    .isEqualTo("ABSENT");
+        }
+
+        @Test
+        void residentOfOtherHousehold_throwsAndChangesNobody() {
+            when(residentRepo.findByHousehold_HouseholdId(10)).thenReturn(List.of(a, b));
+            assertThatThrownBy(() -> service.restoreByHousehold(10, List.of(1, 99)))
+                    .isInstanceOf(BusinessException.class);
+            assertThat(a.getResidentStatus()).isEqualTo("MOVED_OUT");
+        }
+
+        @Test
+        void residentNotMovedOut_throwsAndChangesNobody() {
+            b.setResidentStatus("PERMANENT");
+            when(residentRepo.findByHousehold_HouseholdId(10)).thenReturn(List.of(a, b));
+            assertThatThrownBy(() -> service.restoreByHousehold(10, List.of(1, 2)))
+                    .isInstanceOf(BusinessException.class);
+            assertThat(a.getResidentStatus()).isEqualTo("MOVED_OUT");
+        }
+
+        @Test
+        void emptySelection_changesNobody() {
+            when(residentRepo.findByHousehold_HouseholdId(10)).thenReturn(List.of(a, b));
+            service.restoreByHousehold(10, List.of());
+            assertThat(a.getResidentStatus()).isEqualTo("MOVED_OUT");
         }
     }
 }

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bluemoon.bluemoon_backend.dto.household.AddHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.household.HouseholdResponse;
 import com.bluemoon.bluemoon_backend.dto.household.MoveOutRequest;
+import com.bluemoon.bluemoon_backend.dto.household.UndoMoveOutRequest;
 import com.bluemoon.bluemoon_backend.dto.household.UpdateHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.resident.ResidentResponse;
 import com.bluemoon.bluemoon_backend.service.HouseholdService;
@@ -75,6 +76,12 @@ public class HouseholdController {
                                                     @Valid @RequestBody MoveOutRequest req){
         HouseholdResponse res = service.moveOut(householdId, req);
         return ResponseEntity.ok(res);
+    }
+
+    @PostMapping("/{id}/undo-move-out")
+    public ResponseEntity<HouseholdResponse> undoMoveOut(@PathVariable("id") int householdId,
+                                                        @Valid @RequestBody UndoMoveOutRequest req){
+        return ResponseEntity.ok(service.undoMoveOut(householdId, req));
     }
 
     /** Nhân khẩu của một hộ; đặt ở controller của tài nguyên cha như /apartments/{id}/households. */

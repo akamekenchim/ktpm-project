@@ -25,12 +25,14 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.bluemoon.bluemoon_backend.config.SecurityConfig;
 import com.bluemoon.bluemoon_backend.dto.fee.AddFeeRateRequest;
 import com.bluemoon.bluemoon_backend.dto.fee.AddFeeRequest;
 import com.bluemoon.bluemoon_backend.dto.fee.FeeRateResponse;
 import com.bluemoon.bluemoon_backend.dto.fee.FeeResponse;
+import com.bluemoon.bluemoon_backend.dto.fee.UpdateFeeRateRequest;
 import com.bluemoon.bluemoon_backend.dto.fee.UpdateFeeRequest;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
 import com.bluemoon.bluemoon_backend.exception.NotFoundException;
@@ -222,6 +224,25 @@ class FeeControllerTest {
         mvc.perform(post("/api/fees/99/close")).andExpect(status().isNotFound());
     }
 
+    @Test
+    void reopen_returns200_andWhenAlreadyActiveReturns409() throws Exception {
+        when(feeService.reopen(1)).thenReturn(new FeeResponse(
+                1, "Phi dich vu", "MANDATORY", "PER_M2", null, LocalDate.of(2024, 1, 1), null, "ACTIVE", 3, "admin"))
+                .thenThrow(new BusinessException("already active"));
+
+        mvc.perform(post("/api/fees/1/reopen"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        mvc.perform(post("/api/fees/1/reopen")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void reopen_notFound_returns404() throws Exception {
+        when(feeService.reopen(99)).thenThrow(new NotFoundException("no fee"));
+
+        mvc.perform(post("/api/fees/99/reopen")).andExpect(status().isNotFound());
+    }
+
     // ---------------- Rates ----------------
 
     @Test
@@ -328,5 +349,41 @@ class FeeControllerTest {
         mvc.perform(get("/api/fees")).andExpect(status().isForbidden());
         mvc.perform(post("/api/fees").contentType(MediaType.APPLICATION_JSON).content(ADD_BODY))
                 .andExpect(status().isForbidden());
+    }
+
+    // ---------------- PATCH /api/fees/{feeId}/rates/{rateId} ----------------
+
+    private ResultActions patchRate(String path, String body) throws Exception {
+        return mvc.perform(patch("/api/fees/" + path).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void updateRate_valid_returns200() throws Exception {
+        when(feeRateService.updateRate(1, 7, new UpdateFeeRateRequest(7_000L, null))).thenReturn(RATE);
+
+        patchRate("1/rates/7", "{\"amount\":7000}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(7000));
+    }
+
+    @Test
+    void updateRate_negativeAmount_returns400() throws Exception {
+        patchRate("1/rates/7", "{\"amount\":-1}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.amount").exists());
+        verify(feeRateService, never()).updateRate(any(int.class), any(int.class), any());
+    }
+
+    @Test
+    void updateRate_serviceErrors_return404And409() throws Exception {
+        when(feeRateService.updateRate(eq(1), eq(99), any())).thenThrow(new NotFoundException("x"));
+        when(feeRateService.updateRate(eq(1), eq(7), any())).thenThrow(new BusinessException("x"));
+
+        patchRate("1/rates/99", "{}").andExpect(status().isNotFound());
+        patchRate("1/rates/7", "{}").andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(roles = "RESIDENT")
+    void updateRate_resident_returns403() throws Exception {
+        patchRate("1/rates/7", "{}").andExpect(status().isForbidden());
     }
 }

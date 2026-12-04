@@ -1,6 +1,11 @@
 package com.bluemoon.bluemoon_backend.service;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,15 +15,19 @@ import com.bluemoon.bluemoon_backend.dto.resident.ResidentResponse;
 import com.bluemoon.bluemoon_backend.dto.resident.UpdateResidentRequest;
 import com.bluemoon.bluemoon_backend.entity.Household;
 import com.bluemoon.bluemoon_backend.entity.Resident;
+import com.bluemoon.bluemoon_backend.entity.ResidentChangeLog;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
 import com.bluemoon.bluemoon_backend.exception.NotFoundException;
 import com.bluemoon.bluemoon_backend.repository.HouseholdRepository;
+import com.bluemoon.bluemoon_backend.repository.ResidentChangeLogRepository;
 import com.bluemoon.bluemoon_backend.repository.ResidentRepository;
 
 /**
  * Nghiệp vụ nhân khẩu.
  * Dùng HouseholdRepository (không inject HouseholdService) vì HouseholdService gọi
  * markMovedOutByHousehold khi hộ chuyển đi; inject hai chiều sẽ gây vòng phụ thuộc.
+ * Chỉ ĐỌC ResidentChangeLogRepository (không inject ResidentChangeLogService) vì
+ * ResidentChangeLogService đã inject ResidentService; inject ngược lại cũng gây vòng.
  * Trạng thái ABSENT/MOVED_OUT chỉ do ResidentChangeLog hoặc Household gán.
  */
 @Service
@@ -31,10 +40,12 @@ public class ResidentService {
 
     private final ResidentRepository residentRepo;
     private final HouseholdRepository householdRepo;
+    private final ResidentChangeLogRepository changeLogRepo;
 
-    public ResidentService(ResidentRepository r, HouseholdRepository h){
+    public ResidentService(ResidentRepository r, HouseholdRepository h, ResidentChangeLogRepository l){
         this.residentRepo = r;
         this.householdRepo = h;
+        this.changeLogRepo = l;
     }
 
     // =================================================================
@@ -193,6 +204,21 @@ public class ResidentService {
         resident.setResidentStatus(newStatus);
     }
 
+    /** Hoàn tác hộ chuyển đi: khôi phục các nhân khẩu được chọn (dùng cho HouseholdService). */
+    @Transactional
+    public void restoreByHousehold(int householdId, Collection<Integer> residentIds){
+        Set<Integer> ids = new HashSet<>(residentIds);
+        List<Resident> selected = residentRepo.findByHousehold_HouseholdId(householdId).stream()
+                .filter(r -> ids.contains(r.getResidentId()) && MOVED_OUT.equals(r.getResidentStatus()))
+                .toList();
+        if(selected.size() != ids.size()){
+            throw new BusinessException("Có nhân khẩu không thuộc hộ này hoặc không ở trạng thái đã chuyển đi");
+        }
+        for(Resident resident : selected){
+            resident.setResidentStatus(statusFromChangeLog(resident.getResidentId()));
+        }
+    }
+
     /** Hộ chuyển đi: mọi nhân khẩu của hộ thành MOVED_OUT (dùng cho HouseholdService). */
     @Transactional
     public void markMovedOutByHousehold(int householdId){
@@ -211,6 +237,19 @@ public class ResidentService {
         return residentRepo.findById(residentId).orElseThrow(() ->
             new NotFoundException("Không tìm thấy nhân khẩu")
         );
+    }
+
+    /** Theo bản ghi tạm vắng/tạm trú mới nhất chưa kết thúc (chưa có ngày kết thúc hoặc ngày đó chưa tới). */
+    private String statusFromChangeLog(int residentId){
+        LocalDate today = LocalDate.now();
+        return changeLogRepo.findByResident_ResidentIdOrderByFromDateDesc(residentId).stream()
+                .filter(l -> ResidentChangeLogService.TAM_VANG.equals(l.getChangeType())
+                        || ResidentChangeLogService.TAM_TRU.equals(l.getChangeType()))
+                .filter(l -> l.getToDate() == null || l.getToDate().isAfter(today))
+                .max(Comparator.comparing(ResidentChangeLog::getFromDate)
+                        .thenComparing(ResidentChangeLog::getResidentLogId))
+                .map(l -> ResidentChangeLogService.TAM_VANG.equals(l.getChangeType()) ? ABSENT : TEMPORARY)
+                .orElse(PERMANENT);
     }
 
     /** Chuỗi trắng được lưu thành NULL, để nhiều người chưa có CCCD không vi phạm UNIQUE. */

@@ -59,7 +59,7 @@ function SelectTrigger({
 function SelectContent({
   className,
   children,
-  position = "item-aligned",
+  position = "popper",
   align = "center",
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
@@ -73,17 +73,18 @@ function SelectContent({
         align={align}
         {...props}
       >
-        <SelectScrollUpButton />
+        {position === "item-aligned" && <SelectScrollUpButton />}
         <SelectPrimitive.Viewport
           data-position={position}
           className={cn(
-            "data-[position=popper]:h-(--radix-select-trigger-height) data-[position=popper]:w-full data-[position=popper]:min-w-(--radix-select-trigger-width)",
-            position === "popper" && ""
+            "data-[position=popper]:w-full data-[position=popper]:min-w-(--radix-select-trigger-width)",
+            // Tối đa 8 dòng (28px/dòng); Radix mặc định ẩn thanh cuộn nên phải dùng !important để hiện lại
+            position === "popper" && "max-h-56 [scrollbar-color:var(--muted-foreground)_transparent] [scrollbar-width:thin]! [&::-webkit-scrollbar]:block!"
           )}
         >
           {children}
         </SelectPrimitive.Viewport>
-        <SelectScrollDownButton />
+        {position === "item-aligned" && <SelectScrollDownButton />}
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   )

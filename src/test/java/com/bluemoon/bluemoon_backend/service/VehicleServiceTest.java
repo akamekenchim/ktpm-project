@@ -300,4 +300,28 @@ class VehicleServiceTest {
             assertThatThrownBy(() -> service.search(null, "BICYCLE", null)).isInstanceOf(BusinessException.class);
         }
     }
+
+    @Nested
+    class RestoreByHousehold {
+        final Household h = household(1, "H01", "MOVED_OUT");
+        final Vehicle a = vehicle(5, h, "59A-1", "CAR", "CANCELLED");
+        final Vehicle b = vehicle(6, h, "59A-2", "CAR", "CANCELLED");
+
+        @Test
+        void onlySelectedVehicles_becomeActive_duplicatesIgnored() {
+            when(vehicleRepo.findByHousehold_HouseholdIdAndVehicleStatus(1, "CANCELLED")).thenReturn(List.of(a, b));
+            service.restoreByHousehold(1, List.of(5, 5));
+            assertThat(a.getVehicleStatus()).isEqualTo("ACTIVE");
+            assertThat(b.getVehicleStatus()).isEqualTo("CANCELLED");
+        }
+
+        /** Xe của hộ khác hoặc xe đang ACTIVE đều không nằm trong danh sách CANCELLED của hộ. */
+        @Test
+        void vehicleNotCancelledInHousehold_throwsAndChangesNothing() {
+            when(vehicleRepo.findByHousehold_HouseholdIdAndVehicleStatus(1, "CANCELLED")).thenReturn(List.of(a, b));
+            assertThatThrownBy(() -> service.restoreByHousehold(1, List.of(5, 99)))
+                    .isInstanceOf(BusinessException.class);
+            assertThat(a.getVehicleStatus()).isEqualTo("CANCELLED");
+        }
+    }
 }

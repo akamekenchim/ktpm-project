@@ -4,6 +4,7 @@ import com.bluemoon.bluemoon_backend.config.SecurityConfig;
 import com.bluemoon.bluemoon_backend.dto.household.AddHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.household.HouseholdResponse;
 import com.bluemoon.bluemoon_backend.dto.household.MoveOutRequest;
+import com.bluemoon.bluemoon_backend.dto.household.UndoMoveOutRequest;
 import com.bluemoon.bluemoon_backend.dto.household.UpdateHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.resident.ResidentResponse;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
@@ -19,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -272,5 +274,46 @@ class HouseholdControllerTest {
 
         mvc.perform(get("/api/apartments/10/households/current"))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---------------- POST /api/households/{id}/undo-move-out ----------------
+
+    private ResultActions undo(int id, String body) throws Exception {
+        return mvc.perform(post("/api/households/" + id + "/undo-move-out")
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void undoMoveOut_valid_returns200() throws Exception {
+        when(householdService.undoMoveOut(1, new UndoMoveOutRequest(List.of(1, 2), List.of()))).thenReturn(ACTIVE_H01);
+
+        undo(1, "{\"residentIds\":[1,2],\"vehicleIds\":[]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.householdStatus").value("ACTIVE"));
+    }
+
+    @Test
+    void undoMoveOut_missingListOrNullElement_returns400() throws Exception {
+        undo(1, "{\"residentIds\":[1]}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.vehicleIds").exists());
+        undo(1, "{\"residentIds\":[null],\"vehicleIds\":[]}").andExpect(status().isBadRequest());
+
+        verify(householdService, never()).undoMoveOut(any(int.class), any());
+    }
+
+    @Test
+    void undoMoveOut_serviceErrors_return404And409() throws Exception {
+        String body = "{\"residentIds\":[],\"vehicleIds\":[]}";
+        when(householdService.undoMoveOut(eq(9), any())).thenThrow(new NotFoundException("x"));
+        when(householdService.undoMoveOut(eq(1), any())).thenThrow(new BusinessException("x"));
+
+        undo(9, body).andExpect(status().isNotFound());
+        undo(1, body).andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(roles = "RESIDENT")
+    void undoMoveOut_resident_returns403() throws Exception {
+        undo(1, "{\"residentIds\":[],\"vehicleIds\":[]}").andExpect(status().isForbidden());
     }
 }

@@ -18,6 +18,7 @@ public interface ChargeRepository extends JpaRepository<Charge, Integer> {
     boolean existsByHousehold_HouseholdIdAndFee_FeeIdAndPeriod(int householdId, int feeId, LocalDate period);
     Optional<Charge> findByHousehold_HouseholdIdAndFee_FeeIdAndPeriod(int householdId, int feeId, LocalDate period);
     List<Charge> findByFee_FeeId(int feeId);
+    boolean existsByFee_FeeIdAndPeriodBetween(int feeId, LocalDate from, LocalDate to);
     @Query ("""
             select coalesce(sum(c.amountDue), 0L) from Charge c
             where c.period = :per

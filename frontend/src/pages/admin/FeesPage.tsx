@@ -1,4 +1,4 @@
-import { DollarSign, Lock, Pencil, Plus, Search } from "lucide-react";
+import { DollarSign, Lock, LockOpen, Pencil, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -79,11 +79,17 @@ export function FeesPage() {
 
   const [closeTarget, setCloseTarget] = useState<FeeResponse | null>(null);
 
+  const [reopenTarget, setReopenTarget] = useState<FeeResponse | null>(null);
+
   const [rateTarget, setRateTarget] = useState<FeeResponse | null>(null);
   const [rates, setRates] = useState<FeeRateResponse[]>([]);
   const [appliesTo, setAppliesTo] = useState<AppliesTo>("ALL");
   const [rateAmount, setRateAmount] = useState("");
   const [effectiveFrom, setEffectiveFrom] = useState(() => toIsoDate());
+
+  const [editRate, setEditRate] = useState<FeeRateResponse | null>(null);
+  const [editRateAmount, setEditRateAmount] = useState("");
+  const [editRateFrom, setEditRateFrom] = useState("");
 
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -185,14 +191,58 @@ export function FeesPage() {
     }
   };
 
+  const handleReopenFee = async () => {
+    if (!reopenTarget || busy) return;
+    setBusy(true);
+    try {
+      await feeApi.reopen(reopenTarget.feeId);
+      toast.success(`Đã mở lại khoản thu ${reopenTarget.feeName}`);
+      setReopenTarget(null);
+      load();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể mở lại khoản thu");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadRates = async (feeId: number) => {
+    try {
+      setRates(await feeApi.getRates(feeId));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải đơn giá");
+    }
+  };
+
   const openRates = async (fee: FeeResponse) => {
     setRateTarget(fee);
     setAppliesTo(fee.calcMethod === "PER_VEHICLE" ? "MOTORBIKE" : "ALL");
     setRates([]);
+    await loadRates(fee.feeId);
+  };
+
+  const openEditRate = (r: FeeRateResponse) => {
+    setEditRate(r);
+    setEditRateAmount(String(r.amount));
+    setEditRateFrom(r.effectiveFrom);
+  };
+
+  const handleEditRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editRate || busy) return;
+    setBusy(true);
     try {
-      setRates(await feeApi.getRates(fee.feeId));
+      await feeApi.updateRate(editRate.feeId, editRate.feeRateId, {
+        amount: Number(editRateAmount),
+        effectiveFrom: editRateFrom,
+      });
+      toast.success("Đã sửa đơn giá");
+      setEditRate(null);
+      await loadRates(editRate.feeId);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Không thể tải đơn giá");
+      toast.error(err instanceof ApiError ? err.message : "Không thể sửa đơn giá");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -314,6 +364,16 @@ export function FeesPage() {
                           <Lock className="size-4" />
                         </Button>
                       )}
+                      {f.status === "CLOSED" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Mở lại khoản thu"
+                          onClick={() => setReopenTarget(f)}
+                        >
+                          <LockOpen className="size-4" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -324,7 +384,7 @@ export function FeesPage() {
       </Card>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Tạo khoản thu mới</DialogTitle>
           </DialogHeader>
@@ -345,7 +405,7 @@ export function FeesPage() {
                   value={feeCategory}
                   onValueChange={(v) => handleCategoryChange(v as FeeCategory)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -358,7 +418,7 @@ export function FeesPage() {
               <div className="space-y-1.5">
                 <Label>Cách tính</Label>
                 <Select value={calcMethod} onValueChange={(v) => setCalcMethod(v as CalcMethod)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -452,12 +512,27 @@ export function FeesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Đóng khoản thu "{closeTarget?.feeName}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              Khoản thu đã đóng sẽ không thể sinh công nợ mới ở các kỳ tiếp theo.
+              Khoản thu đã đóng sẽ không thể sinh công nợ mới ở các kỳ tiếp theo. Bạn có thể mở lại khoản thu này sau.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>
             <AlertDialogAction disabled={busy} onClick={handleCloseFee}>Xác nhận đóng</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(reopenTarget)} onOpenChange={(o) => !o && setReopenTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mở lại khoản thu "{reopenTarget?.feeName}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Khoản thu sẽ hoạt động trở lại và có thể sinh công nợ ở các kỳ tiếp theo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={handleReopenFee}>Xác nhận mở lại</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -483,7 +558,7 @@ export function FeesPage() {
               <div className="space-y-1">
                 <Label className="text-xs">Đối tượng</Label>
                 <Select value={appliesTo} onValueChange={(v) => setAppliesTo(v as AppliesTo)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -530,6 +605,7 @@ export function FeesPage() {
                   <TableHead className="text-right">Đơn giá</TableHead>
                   <TableHead>Hiệu lực từ</TableHead>
                   <TableHead>Đến ngày</TableHead>
+                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -547,6 +623,16 @@ export function FeesPage() {
                         <Badge variant="default">Đang áp dụng</Badge>
                       )}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Sửa đơn giá"
+                        onClick={() => openEditRate(r)}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -554,6 +640,49 @@ export function FeesPage() {
           </div>
         </SheetContent>
       </Sheet>
+
+      <Dialog open={Boolean(editRate)} onOpenChange={(o) => !o && setEditRate(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sửa đơn giá</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEditRate} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Đơn giá (VNĐ)</Label>
+              <Input
+                type="number"
+                min={0}
+                max={9_000_000_000_000}
+                value={editRateAmount}
+                onChange={(e) => setEditRateAmount(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Hiệu lực từ</Label>
+              <Input
+                type="date"
+                value={editRateFrom}
+                onChange={(e) => setEditRateFrom(e.target.value)}
+                disabled={Boolean(editRate?.effectiveTo)}
+                required
+              />
+              <p className="text-muted-foreground text-xs">
+                Chỉ sửa được khi đơn giá chưa dùng để tính công nợ. Mức giá đã kết thúc không đổi được
+                ngày hiệu lực.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditRate(null)}>
+                Hủy
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Lưu"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

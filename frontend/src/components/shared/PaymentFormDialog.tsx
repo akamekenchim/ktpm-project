@@ -143,7 +143,7 @@ export function PaymentFormDialog({
           <div className="space-y-2">
             <Label>Phương thức thanh toán</Label>
             <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

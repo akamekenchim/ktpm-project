@@ -444,7 +444,7 @@ export function ChargesPage() {
 
       {/* Dialog Nhập tay */}
       <Dialog open={manualOpen} onOpenChange={setManualOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Nhập tay công nợ / Đóng góp tự nguyện</DialogTitle>
           </DialogHeader>
@@ -452,7 +452,7 @@ export function ChargesPage() {
             <div className="space-y-1.5">
               <Label>Hộ gia đình</Label>
               <Select value={mHhId} onValueChange={setMHhId}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -467,7 +467,7 @@ export function ChargesPage() {
             <div className="space-y-1.5">
               <Label>Khoản thu (MANUAL)</Label>
               <Select value={mFeeId} onValueChange={setMFeeId}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
