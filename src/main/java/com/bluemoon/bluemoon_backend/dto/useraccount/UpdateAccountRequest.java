@@ -12,4 +12,9 @@ public record UpdateAccountRequest(
 
         @Size(max = 17)
         String phoneNumber
-){}
+){
+    /** email null = không đổi; chuỗi trắng = xóa email (đưa về "" để không bị @Email từ chối). */
+    public UpdateAccountRequest {
+        email = (email != null && email.isBlank()) ? "" : email;
+    }
+}

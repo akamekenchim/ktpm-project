@@ -24,7 +24,7 @@ public class ApartmentService {
     @Transactional 
     public ApartmentResponse add(AddApartmentRequest req){
         if(apartmentRepo.existsByApartmentCode(req.apartmentCode())){
-            throw new BusinessException(">_< This apartment code has already been taken!");
+            throw new BusinessException("Mã căn hộ đã tồn tại");
         }
         validateTypeByFloor(req.apartmentType(), req.apartmentFloor());
         Apartment ap = new Apartment();
@@ -48,7 +48,7 @@ public class ApartmentService {
     public ApartmentResponse getById(int apartmentId){
         Optional<Apartment> a = apartmentRepo.findById(apartmentId);
         Apartment result = a.orElseThrow(() ->
-            new NotFoundException("C-cannot find the apartment having the given ID..!")
+            new NotFoundException("Không tìm thấy căn hộ")
         );
         return ApartmentResponse.from(result);
     }
@@ -57,7 +57,7 @@ public class ApartmentService {
     public ApartmentResponse getByCode(String apartmentCode){
         Optional<Apartment> a = apartmentRepo.findByApartmentCode(apartmentCode);
         Apartment result = a.orElseThrow(() ->
-            new NotFoundException("C-cannot find the apartment having the given code..!")
+            new NotFoundException("Không tìm thấy căn hộ với mã đã cho")
         );
         return ApartmentResponse.from(result);
     }
@@ -68,7 +68,7 @@ public class ApartmentService {
             list = apartmentRepo.findAll();
         } else {
             if(!status.equals("VACANT") && !status.equals("OCCUPIED")){
-                throw new BusinessException("Status can only be \"VACANT\" or \"OCCUPIED\"!");
+                throw new BusinessException("Trạng thái căn hộ chỉ có thể là VACANT hoặc OCCUPIED");
             }
             list = apartmentRepo.findByApartmentStatus(status);
         }
@@ -78,7 +78,7 @@ public class ApartmentService {
     public ApartmentResponse updateApartment(int apartmentId, UpdateApartmentRequest req){
         Optional<Apartment> temp = apartmentRepo.findById(apartmentId);
         Apartment a = temp.orElseThrow(() ->
-            new NotFoundException("C-cannot find the apartment having the given ID..!")
+            new NotFoundException("Không tìm thấy căn hộ")
         );
         if(req.apartmentArea() != null){
             a.setApartmentArea(req.apartmentArea());
@@ -99,7 +99,7 @@ public class ApartmentService {
     @Transactional (readOnly = true)
     public long countByStatus(String status){
         if(!status.equals("VACANT") && !status.equals("OCCUPIED")){
-            throw new BusinessException("Status can only be \"VACANT\" or \"OCCUPIED\"!");
+            throw new BusinessException("Trạng thái căn hộ chỉ có thể là VACANT hoặc OCCUPIED");
         }
         long count = apartmentRepo.countByApartmentStatus(status);
         return count;
@@ -115,13 +115,13 @@ public class ApartmentService {
         else expected = "PENTHOUSE";
 
         if(!expected.equals(type)){
-            throw new BusinessException("Floor " + floor + " must be of type " + expected + "!");
+            throw new BusinessException("Tầng " + floor + " chỉ dành cho căn hộ loại " + expected);
         }
     }
 
     Apartment getEntityById(int id) {
         return apartmentRepo.findById(id).orElseThrow(() ->
-            new NotFoundException("C-cannot find the apartment having the given ID..!")
+            new NotFoundException("Không tìm thấy căn hộ")
         );
     }
 

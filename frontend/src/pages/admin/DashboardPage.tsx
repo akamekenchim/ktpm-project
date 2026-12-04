@@ -1,5 +1,6 @@
 import { AlertTriangle, Building2, Car, Home, Users, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Badge } from "@/components/ui/badge";
@@ -23,9 +24,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatPeriod, formatVnd } from "@/lib/format";
-import { chargeApi, statsApi } from "@/mocks/api";
-import type { ChargeResponse, OverviewStatsResponse, PeriodStatsResponse } from "@/types/api";
+import { currentPeriod, formatDate, formatPeriod, formatVnd } from "@/lib/format";
+import { chargeApi, statsApi } from "@/api";
+import {
+  ApiError,
+  type ChargeResponse,
+  type OverviewStatsResponse,
+  type PeriodStatsResponse,
+} from "@/types/api";
 
 const chartConfig = {
   totalDue: { label: "Phải thu", color: "var(--chart-1)" },
@@ -37,24 +43,44 @@ export function DashboardPage() {
   const [periodStats, setPeriodStats] = useState<PeriodStatsResponse[]>([]);
   const [overdue, setOverdue] = useState<ChargeResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  // 3 kỳ gần nhất tính từ tháng hiện tại: tháng -2, tháng trước, tháng này
+  const [periods] = useState(() => [currentPeriod(-2), currentPeriod(-1), currentPeriod(0)]);
 
   useEffect(() => {
     Promise.all([
       statsApi.overview(),
       Promise.all([
-        statsApi.period("2026-10-01"),
-        statsApi.period("2026-11-01"),
-        statsApi.period("2026-12-01"),
+        ...periods.map((p) => statsApi.period(p)),
       ]),
-      chargeApi.getOverdue("2026-12-01"),
+      chargeApi.getOverdue(),
     ])
       .then(([ov, periods, od]) => {
         setOverview(ov);
         setPeriodStats(periods);
         setOverdue(od);
       })
+      .catch((err) => {
+        const message = err instanceof ApiError ? err.message : "Không thể tải dữ liệu tổng quan";
+        setError(message);
+        toast.error(message);
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [periods]);
+
+  if (error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Không tải được tổng quan</CardTitle>
+          <CardDescription>{error}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button onClick={() => window.location.reload()}>Tải lại trang</Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (loading || !overview) {
     return (
@@ -69,7 +95,8 @@ export function DashboardPage() {
     );
   }
 
-  const novStats = periodStats.find((p) => p.period === "2026-11-01");
+  const lastMonthPeriod = periods[1];
+  const lastMonthStats = periodStats.find((p) => p.period === lastMonthPeriod);
   const chartData = periodStats.map((p) => ({
     period: formatPeriod(p.period),
     totalDue: p.totalDue,
@@ -126,14 +153,14 @@ export function DashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Tỷ lệ thu Tháng 11/2026</CardTitle>
+            <CardTitle className="text-sm font-medium">Tỷ lệ thu {formatPeriod(lastMonthPeriod)}</CardTitle>
             <Wallet className="text-muted-foreground size-4" />
           </CardHeader>
           <CardContent className="space-y-2">
-            <div className="text-2xl font-bold">{novStats?.collectionRate ?? 0}%</div>
-            <Progress value={novStats?.collectionRate ?? 0} />
+            <div className="text-2xl font-bold">{lastMonthStats?.collectionRate ?? 0}%</div>
+            <Progress value={lastMonthStats?.collectionRate ?? 0} />
             <p className="text-muted-foreground text-xs">
-              Đã thu {formatVnd(novStats?.totalCollected)} / {formatVnd(novStats?.totalDue)}
+              Đã thu {formatVnd(lastMonthStats?.totalCollected)} / {formatVnd(lastMonthStats?.totalDue)}
             </p>
           </CardContent>
         </Card>

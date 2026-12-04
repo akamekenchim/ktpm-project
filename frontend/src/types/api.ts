@@ -28,6 +28,10 @@ export interface UserAccountResponse {
   phoneNumber: string | null;
   role: UserRole;
   residentId: number | null;
+  // null nếu tài khoản không gắn nhân khẩu
+  householdId: number | null;
+  householdCode: string | null;
+  apartmentCode: string | null;
   enabled: boolean;
   createdAt: string;
 }
@@ -261,18 +265,16 @@ export interface ChargeResponse {
   chargeId: number;
   householdId: number;
   householdCode: string;
-  apartmentCode: string;
+  apartmentCode?: string; // chỉ có ở danh sách theo kỳ, chưa đóng đủ, quá hạn (ADMIN)
   feeId: number;
   feeName: string;
-  feeCategory: FeeCategory;
-  calcMethod: CalcMethod;
   period: string; // YYYY-MM-01
   amountDue: number;
   paidAmount: number;
   remaining: number;
   dueDate: string | null;
   createdAt: string;
-  createdByUsername: string;
+  createdBy: number | null;
 }
 
 export interface GenerateChargesRequest {
@@ -308,7 +310,6 @@ export interface PaymentResponse {
   chargeId: number;
   householdId: number;
   householdCode: string;
-  feeId: number;
   feeName: string;
   period: string;
   amount: number;
@@ -316,7 +317,7 @@ export interface PaymentResponse {
   paidAt: string;
   method: PaymentMethod;
   receiptNo: string;
-  collectedByUsername: string;
+  collectedByUsername: string | null;
   note: string | null;
 }
 

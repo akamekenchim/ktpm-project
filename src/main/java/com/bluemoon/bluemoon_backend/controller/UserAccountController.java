@@ -6,6 +6,9 @@ import com.bluemoon.bluemoon_backend.dto.useraccount.UpdateAccountRequest;
 import com.bluemoon.bluemoon_backend.dto.useraccount.UserAccountResponse;
 import com.bluemoon.bluemoon_backend.service.UserAccountService;
 import jakarta.validation.Valid;
+
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -25,6 +28,11 @@ public class UserAccountController {
     public ResponseEntity<UserAccountResponse> register(@Valid @RequestBody RegisterRequest req) {
         UserAccountResponse saved = service.register(req);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<UserAccountResponse>> getAll() {
+        return ResponseEntity.ok(service.getAll());
     }
 
     @GetMapping ("/{id}")

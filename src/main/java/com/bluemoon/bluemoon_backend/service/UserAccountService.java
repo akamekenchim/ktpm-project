@@ -1,4 +1,5 @@
 package com.bluemoon.bluemoon_backend.service;
+import java.util.List;
 import java.util.Optional;
 
 import com.bluemoon.bluemoon_backend.dto.useraccount.ChangePasswordRequest;
@@ -42,22 +43,22 @@ public class UserAccountService {
     @Transactional
     public UserAccountResponse register(RegisterRequest req) {
         if(userRepo.existsByUsername(req.username())){
-            throw new BusinessException("This username has already been taken >_<");
+            throw new BusinessException("Tên đăng nhập đã tồn tại");
         }
         if(req.email() != null && userRepo.existsByEmail(req.email())){
-            throw new BusinessException("This e-mail has already been registered TwT");
+            throw new BusinessException("Email đã được sử dụng");
         }
         if("RESIDENT".equals(req.role()) && req.residentId() == null){
-            throw new BusinessException("E-Error! No resident ID found >_<");
+            throw new BusinessException("Tài khoản cư dân cần gắn với một nhân khẩu");
         }
         Resident resident = null;
         if (req.residentId() != null) {
             Resident temp = (residentRepo.findById(req.residentId())).orElseThrow(() ->
-                new NotFoundException("C-Cannot find the resident with the specified ID TwT")
+                new NotFoundException("Không tìm thấy nhân khẩu")
             );
             resident = temp;
             if(userRepo.existsByResident_ResidentId(req.residentId())){
-                throw new BusinessException("B-But you already have an account -_-");
+                throw new BusinessException("Nhân khẩu này đã có tài khoản");
             }
         }
 
@@ -78,9 +79,14 @@ public class UserAccountService {
     public UserAccountResponse getById(int userId) {
         Optional<UserAccount> u = userRepo.findById(userId);
         UserAccount result = u.orElseThrow(() ->
-            new NotFoundException("C-Cannot find the account with the specified ID TwT")
+            new NotFoundException("Không tìm thấy tài khoản")
         );
         return UserAccountResponse.from(result);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserAccountResponse> getAll() {
+        return userRepo.findAllByOrderByUserIdAsc().stream().map(UserAccountResponse::from).toList();
     }
 
     /** Tài khoản của người đang đăng nhập (username lấy từ token). */
@@ -92,16 +98,21 @@ public class UserAccountService {
     /** Cho service khác gán created_by/collected_by. Không @Transactional: chạy trong transaction của caller. */
     public UserAccount getEntityByUsername(String username) {
         return userRepo.findByUsername(username).orElseThrow(() ->
-            new NotFoundException("C-Cannot find the account with the specified username TwT")
+            new NotFoundException("Không tìm thấy tài khoản")
         );
     }
 
-    /** Khóa/mở tài khoản. Gọi lại khi đã ở đúng trạng thái thì không đổi gì. */
+    /** Khóa/mở tài khoản. Gọi lại khi đã ở đúng trạng thái thì không đổi gì. Không khóa được ADMIN đang hoạt động cuối cùng. */
     @Transactional
     public UserAccountResponse setEnabled(int userId, boolean enabled) {
         UserAccount u = userRepo.findById(userId).orElseThrow(
-            () -> new NotFoundException("C-Cannot find the account with the specified ID TwT")
+            () -> new NotFoundException("Không tìm thấy tài khoản")
         );
+        if (!enabled && "ADMIN".equals(u.getRole()) && Boolean.TRUE.equals(u.getEnabled())
+                && userRepo.findByRoleAndEnabledTrueOrderByUserIdAsc("ADMIN").stream()
+                        .allMatch(a -> a.getUserId().equals(u.getUserId()))) {
+            throw new BusinessException("Không thể khóa tài khoản quản trị đang hoạt động cuối cùng");
+        }
         u.setEnabled(enabled);
         return UserAccountResponse.from(u);
     }
@@ -122,10 +133,10 @@ public class UserAccountService {
         UserAccount u = getEntityByUsername(username);
         boolean isMatch = encoder.matches(req.oldPassword(), u.getPasswordHash());
         if(!isMatch){
-            throw new BusinessException("The passwords don't match!");
+            throw new BusinessException("Mật khẩu hiện tại không đúng");
         }
         if((req.newPassword()).equals(req.oldPassword())){
-            throw new BusinessException("The old password matches the new one! Please choose a different password");
+            throw new BusinessException("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
 
         String encodedNewPassword = encoder.encode(req.newPassword());
@@ -146,12 +157,13 @@ public class UserAccountService {
         }
 
         if (req.email() != null) {
-            if(!(req.email().equals(u.getEmail()))){
-                if(userRepo.existsByEmail(req.email())){
-                    throw new BusinessException("This email has already been used by another user");
+            String email = req.email().isBlank() ? null : req.email();   // chuỗi trắng = xóa email
+            if(email != null && !email.equals(u.getEmail())){
+                if(userRepo.existsByEmail(email)){
+                    throw new BusinessException("Email đã được sử dụng");
                 }
             }
-            u.setEmail(req.email());
+            u.setEmail(email);
         }
 
         return UserAccountResponse.from(u);

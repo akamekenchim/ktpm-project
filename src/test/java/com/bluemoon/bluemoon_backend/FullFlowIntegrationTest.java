@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,8 +25,12 @@ import com.bluemoon.bluemoon_backend.entity.Charge;
 import com.bluemoon.bluemoon_backend.entity.Payment;
 import com.bluemoon.bluemoon_backend.repository.ChargeRepository;
 import com.bluemoon.bluemoon_backend.repository.PaymentRepository;
+import com.bluemoon.bluemoon_backend.repository.UserAccountRepository;
+import com.bluemoon.bluemoon_backend.repository.VehicleRepository;
 import com.bluemoon.bluemoon_backend.service.UserAccountService;
 import com.jayway.jsonpath.JsonPath;
+
+import jakarta.persistence.EntityManager;
 
 /**
  * Đi hết luồng nghiệp vụ của đề bài với filter chain thật, token thật và MySQL thật.
@@ -43,6 +48,9 @@ class FullFlowIntegrationTest {
     @Autowired UserAccountService users;
     @Autowired ChargeRepository chargeRepo;
     @Autowired PaymentRepository paymentRepo;
+    @Autowired UserAccountRepository userRepo;
+    @Autowired VehicleRepository vehicleRepo;
+    @Autowired EntityManager em;
 
     private final String s = Long.toString(System.nanoTime(), 36).substring(4);
     private String admin;
@@ -142,6 +150,43 @@ class FullFlowIntegrationTest {
         call(401, "POST", "/api/auth/login", null, loginBody("it_res" + s, "matkhau-moi"));
     }
 
+    /** Các truy vấn danh sách chạy SQL thật: đủ dòng, đúng bộ lọc, hộ/căn hộ được nạp sẵn (không N+1). */
+    @Test
+    void accountAndVehicleLists() throws Exception {
+        int h = household("A", "60.00");
+        int r = read(call(201, "POST", "/api/residents", admin, """
+            {"householdId":%d,"fullName":"Cư dân thử","relationToOwner":"Chủ hộ"}""".formatted(h)), "$.residentId");
+        for (String who : new String[] {"1", "2"}) {   // hai tài khoản email trắng không đụng UNIQUE
+            call(201, "POST", "/api/users", admin, """
+                {"username":"it_%s%s","password":"%s","role":"%s","email":"","residentId":%s}"""
+                .formatted(who, s, PASSWORD, who.equals("1") ? "RESIDENT" : "ADMIN", who.equals("1") ? r : null));
+        }
+        call(201, "POST", "/api/vehicles", admin, """
+            {"householdId":%d,"plateNumber":"Xe_%s","vehicleType":"CAR"}""".formatted(h, s));
+        em.flush();
+        em.clear();
+
+        var accounts = userRepo.findAllByOrderByUserIdAsc();
+        assertThat(accounts).hasSize((int) userRepo.count());   // tài khoản không gắn nhân khẩu vẫn có mặt
+        assertThat(accounts).filteredOn(u -> u.getResident() != null).isNotEmpty().allMatch(u ->
+                Hibernate.isInitialized(u.getResident()) && Hibernate.isInitialized(u.getResident().getHousehold())
+                        && Hibernate.isInitialized(u.getResident().getHousehold().getApartment()));
+        assertThat(call(200, "GET", "/api/users", admin, null)).contains("it_1" + s, "it_2" + s, "\"apartmentCode\":\"A" + s);
+        assertThat((Integer) read(call(200, "GET", "/api/auth/me", login("it_1" + s), null), "$.householdId")).isEqualTo(h);
+
+        em.clear();
+        assertThat(vehicleRepo.search(null, null, null)).hasSize((int) vehicleRepo.count())
+                .allMatch(v -> Hibernate.isInitialized(v.getHousehold()));
+        assertThat(call(200, "GET", "/api/vehicles?status=ACTIVE&type=CAR&plate=xE_" + s.toUpperCase(), admin, null))
+                .contains("Xe_" + s);
+        assertThat(call(200, "GET", "/api/vehicles?type=MOTORBIKE&plate=" + s, admin, null)).isEqualTo("[]");
+        assertThat(call(200, "GET", "/api/vehicles?plate=X__" + s, admin, null)).isEqualTo("[]");   // _ không phải ký tự đại diện
+
+        // Còn ADMIN khác đang hoạt động -> khóa được
+        int second = userRepo.findByUsername("it_2" + s).orElseThrow().getUserId();
+        call(200, "POST", "/api/users/" + second + "/disable", admin, null);
+    }
+
     /** Trigger là lớp chặn cuối khi hai người thu cùng lúc (bỏ qua kiểm tra ở service). */
     @Test
     void triggerBlocksOverpay() throws Exception {
@@ -155,6 +200,34 @@ class FullFlowIntegrationTest {
         p.setAmount(1001L);
         p.setMethod("CASH");
         assertThatThrownBy(() -> paymentRepo.saveAndFlush(p)).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void movedOutResidentCanBeAddedAgainToAnotherHousehold() throws Exception {
+        int h1 = household("A", "60.00");
+        int h2 = household("B", "60.00");
+        String cccd = "9" + s + "00001";
+        int id = read(call(201, "POST", "/api/residents", admin, """
+            {"householdId":%d,"fullName":"Nguyen Van Quay Lai","idNumber":"%s","phoneNumber":"0900000001",
+             "relationToOwner":"Chu ho"}""".formatted(h1, cccd)), "$.residentId");
+
+        // CCCD của người đang ở vẫn bị chặn
+        call(409, "POST", "/api/residents", admin, """
+            {"householdId":%d,"fullName":"Nguoi Khac","idNumber":"%s","relationToOwner":"Con"}""".formatted(h2, cccd));
+
+        // Hộ 1 chuyển đi: nhân khẩu thành MOVED_OUT
+        call(200, "POST", "/api/households/" + h1 + "/move-out", admin,
+                "{\"moveOutDate\":\"" + java.time.LocalDate.now() + "\"}");
+        assertThat(call(200, "GET", "/api/residents/" + id, admin, null)).contains("\"residentStatus\":\"MOVED_OUT\"");
+
+        // Thêm lại vào hộ 2: cùng residentId, không gửi SĐT thì giữ số cũ
+        String again = call(201, "POST", "/api/residents", admin, """
+            {"householdId":%d,"fullName":"Nguyen Van Quay Lai","idNumber":"%s","relationToOwner":"Chu ho"}"""
+            .formatted(h2, cccd));
+        assertThat((Integer) read(again, "$.residentId")).isEqualTo(id);
+        assertThat((Integer) read(again, "$.householdId")).isEqualTo(h2);
+        assertThat((String) read(again, "$.residentStatus")).isEqualTo("PERMANENT");
+        assertThat((String) read(again, "$.phoneNumber")).isEqualTo("0900000001");
     }
 
     // ---- hàm phụ ----

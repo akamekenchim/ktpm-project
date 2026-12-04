@@ -1,17 +1,6 @@
-import { LogOut, Moon, RotateCcw, Sun, User } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { LogOut, Moon, Sun, User } from "lucide-react";
+import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -34,7 +23,6 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
-import { authApi } from "@/mocks/api";
 import { AppSidebar } from "./AppSidebar";
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -59,7 +47,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  const [resetOpen, setResetOpen] = useState(false);
 
   const pageTitle = ROUTE_TITLES[location.pathname] ?? "BlueMoon";
   const initials = (user?.fullName || user?.username || "BM")
@@ -68,13 +55,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
     .join("")
     .slice(0, 2)
     .toUpperCase();
-
-  const handleResetDemo = async () => {
-    await authApi.resetDemoData();
-    setResetOpen(false);
-    toast.success("Đã khôi phục dữ liệu mẫu ban đầu");
-    window.location.reload();
-  };
 
   const handleLogout = () => {
     logout();
@@ -106,16 +86,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <Badge variant={user?.role === "ADMIN" ? "default" : "secondary"}>
               {user?.role === "ADMIN" ? "Ban quản trị" : "Cư dân"}
             </Badge>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setResetOpen(true)}
-              title="Khôi phục dữ liệu mẫu"
-            >
-              <RotateCcw className="size-4 md:mr-1.5" />
-              <span className="hidden md:inline">Khôi phục mẫu</span>
-            </Button>
 
             <Button
               variant="ghost"
@@ -163,22 +133,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         <main className="flex-1 p-4 md:p-6">{children}</main>
       </SidebarInset>
-
-      <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Khôi phục dữ liệu mẫu?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Mọi thay đổi bạn vừa tạo (căn hộ, hộ gia đình, công nợ, phiếu thu...) sẽ được đặt
-              lại về dữ liệu mẫu ban đầu của chung cư BlueMoon.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={handleResetDemo}>Khôi phục ngay</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </SidebarProvider>
   );
 }

@@ -1,11 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { authApi } from "@/mocks/api";
-import { loadDb } from "@/mocks/db";
-import type { ApartmentResponse, HouseholdResponse, LoginRequest, UserAccountResponse } from "@/types/api";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { authApi } from "@/api";
+import { getToken, onUnauthorized } from "@/api/http";
+import type { LoginRequest, UserAccountResponse } from "@/types/api";
 
 interface ResidentHouseholdInfo {
-  household: HouseholdResponse;
-  apartment: ApartmentResponse;
+  householdId: number;
+  householdCode: string | null;
+  apartmentCode: string | null;
 }
 
 interface AuthContextValue {
@@ -20,21 +21,9 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function resolveResidentHousehold(user: UserAccountResponse | null): ResidentHouseholdInfo | null {
-  if (!user || user.role !== "RESIDENT" || !user.residentId) return null;
-  const db = loadDb();
-  const resident = db.residents.find((r) => r.residentId === user.residentId);
-  if (!resident) return null;
-  const hh = db.households.find((h) => h.householdId === resident.householdId);
-  if (!hh) return null;
-  const apt = db.apartments.find((a) => a.apartmentId === hh.apartmentId);
-  if (!apt) return null;
-  return {
-    household: {
-      ...hh,
-      apartmentCode: apt.apartmentCode,
-    },
-    apartment: apt,
-  };
+  if (user?.role !== "RESIDENT" || user.householdId == null) return null;
+  const { householdId, householdCode, apartmentCode } = user;
+  return { householdId, householdCode, apartmentCode };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -42,15 +31,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshMe = async () => {
+    const token = getToken();
+    if (!token) return;
     try {
       const me = await authApi.me();
-      setUser(me);
+      // Đã đăng xuất hoặc đổi tài khoản trong lúc chờ thì bỏ kết quả cũ
+      if (getToken() === token) setUser(me);
     } catch {
-      setUser(null);
+      // 401 đã do onUnauthorized xử lý; lỗi mạng thì giữ nguyên phiên hiện tại
     }
   };
 
   useEffect(() => {
+    onUnauthorized(() => setUser(null));
     refreshMe().finally(() => setLoading(false));
   }, []);
 
@@ -65,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
-  const myHouseholdInfo = resolveResidentHousehold(user);
+  const myHouseholdInfo = useMemo(() => resolveResidentHousehold(user), [user]);
 
   return (
     <AuthContext.Provider value={{ user, loading, myHouseholdInfo, login, logout, refreshMe }}>

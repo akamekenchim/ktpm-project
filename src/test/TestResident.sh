@@ -204,6 +204,7 @@ check "23 không ghi nhận biến đổi cho người đã chuyển đi" 409
 req POST /api/resident-changes \
   "{\"residentId\":$D,\"changeType\":\"CHUYEN_DEN\",\"fromDate\":\"2024-08-01\"}"
 check    "23 ghi nhận chuyển đến" 201
+req GET /api/residents/$D
 contains "23 nhân khẩu thành PERMANENT" '"residentStatus":"PERMANENT"'
 
 # ---------------------------------------------------------------------------

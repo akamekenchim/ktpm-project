@@ -35,14 +35,14 @@ public class HouseholdService{
     public HouseholdResponse add(AddHouseholdRequest req){
         Apartment apartment = apartmentService.getEntityById(req.apartmentId());
         if(householdRepo.existsByHouseholdCode(req.householdCode())){
-            throw new BusinessException("T-This household code has already been taken >_<");
+            throw new BusinessException("Mã hộ gia đình đã tồn tại");
         }
         if(householdRepo.existsByApartment_ApartmentIdAndHouseholdStatus(req.apartmentId(), "ACTIVE")){
-            throw new BusinessException("T-The household already is in use >_<");
+            throw new BusinessException("Căn hộ này đang có hộ gia đình ở");
         }
         List<Household> listActive = householdRepo.findByApartment_ApartmentIdOrderByMoveInDateDesc(req.apartmentId());
         if(!listActive.isEmpty() && (req.moveInDate()).isBefore((listActive.get(0)).getMoveOutDate())){
-            throw new BusinessException("T-This household still has people inside of it :(");
+            throw new BusinessException("Hộ gia đình vẫn còn nhân khẩu, không thể thực hiện thao tác này");
         }
 
         Household h = new Household();
@@ -59,7 +59,7 @@ public class HouseholdService{
     public HouseholdResponse getById(int householdId){
         Optional<Household> found = householdRepo.findById(householdId);
         Household result = found.orElseThrow(() ->
-            new NotFoundException("C-Cannot find the household with the given ID >_<")
+            new NotFoundException("Không tìm thấy hộ gia đình")
         );
         return HouseholdResponse.from(result);
     }
@@ -67,7 +67,7 @@ public class HouseholdService{
     public HouseholdResponse getByCode(String householdCode){
         Optional<Household> found = householdRepo.findByHouseholdCode(householdCode);
         Household result = found.orElseThrow(() ->
-            new NotFoundException("C-Cannot find the household with the given code >_<")
+            new NotFoundException("Không tìm thấy hộ gia đình với mã đã cho")
         );
         return HouseholdResponse.from(result);
     }
@@ -79,7 +79,7 @@ public class HouseholdService{
         }
         else{
             if(!householdStatus.equals("ACTIVE") && !householdStatus.equals("MOVED_OUT")){
-                throw new BusinessException("B-but the status can only be \"ACTIVE\" or \"MOVED_OUT\"...!");
+                throw new BusinessException("Trạng thái hộ gia đình chỉ có thể là ACTIVE hoặc MOVED_OUT");
             }
             list = householdRepo.findByHouseholdStatus(householdStatus);
         }
@@ -91,10 +91,10 @@ public class HouseholdService{
         Household h = findEntityById(householdId);
 
         if(!"ACTIVE".equals(h.getHouseholdStatus())){
-            throw new BusinessException("This household has already moved out!");
+            throw new BusinessException("Hộ gia đình đã chuyển đi trước đó");
         }
         if(req.moveOutDate().isBefore(h.getMoveInDate())){
-            throw new BusinessException("Move-out date cannot be before move-in date!");
+            throw new BusinessException("Ngày chuyển đi không được trước ngày chuyển đến");
         }
 
         h.setMoveOutDate(req.moveOutDate());
@@ -113,7 +113,7 @@ public class HouseholdService{
 
         if(req.householdCode() != null && !req.householdCode().equals(h.getHouseholdCode())){
             if(householdRepo.existsByHouseholdCode(req.householdCode())){
-                throw new BusinessException("This household code has already been taken!");
+                throw new BusinessException("Mã hộ gia đình đã tồn tại");
             }
             h.setHouseholdCode(req.householdCode());
         }
@@ -141,7 +141,7 @@ public class HouseholdService{
         apartmentService.getEntityById(apartmentId);
 
         Household h = householdRepo.findByApartment_ApartmentIdAndHouseholdStatus(apartmentId, "ACTIVE")
-                .orElseThrow(() -> new NotFoundException("This apartment has no active household!"));
+                .orElseThrow(() -> new NotFoundException("Căn hộ này hiện không có hộ gia đình đang ở"));
 
         return HouseholdResponse.from(h);
     }
@@ -155,13 +155,13 @@ public class HouseholdService{
     /* utilities */
     private Household findEntityById(int householdId){
         return householdRepo.findById(householdId).orElseThrow(() ->
-            new NotFoundException("C-Cannot find the household with the given ID >_<")
+            new NotFoundException("Không tìm thấy hộ gia đình")
         );
     }
 
     private void validateMoveInDate(Household h, LocalDate moveInDate){
         if(h.getMoveOutDate() != null && moveInDate.isAfter(h.getMoveOutDate())){
-            throw new BusinessException("Move-in date cannot be after move-out date!");
+            throw new BusinessException("Ngày chuyển đến không được sau ngày chuyển đi");
         }
 
         List<Household> history = householdRepo.findByApartment_ApartmentIdOrderByMoveInDateDesc(
@@ -171,14 +171,14 @@ public class HouseholdService{
         if(index + 1 < history.size()){
             Household previous = history.get(index + 1);
             if(moveInDate.isBefore(previous.getMoveOutDate())){
-                throw new BusinessException("Move-in date overlaps with the previous household!");
+                throw new BusinessException("Ngày chuyển đến trùng với thời gian ở của hộ trước");
             }
         }
     }
 
     private void validateStatus(String status){
         if(!"ACTIVE".equals(status) && !"MOVED_OUT".equals(status)){
-            throw new BusinessException("Status can only be \"ACTIVE\" or \"MOVED_OUT\"!");
+            throw new BusinessException("Trạng thái hộ gia đình chỉ có thể là ACTIVE hoặc MOVED_OUT");
         }
     }
 }

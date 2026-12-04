@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -11,8 +12,8 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/context/AuthContext";
 import { formatDate, formatPeriod, formatVnd } from "@/lib/format";
-import { chargeApi } from "@/mocks/api";
-import type { ChargeResponse } from "@/types/api";
+import { chargeApi } from "@/api";
+import { ApiError, type ChargeResponse } from "@/types/api";
 
 export function ResidentChargesPage() {
   const { myHouseholdInfo } = useAuth();
@@ -20,7 +21,10 @@ export function ResidentChargesPage() {
 
   useEffect(() => {
     if (!myHouseholdInfo) return;
-    chargeApi.getByHousehold(myHouseholdInfo.household.householdId).then(setCharges);
+    chargeApi
+      .getByHousehold(myHouseholdInfo.householdId)
+      .then(setCharges)
+      .catch((err) => toast.error(err instanceof ApiError ? err.message : "Không thể tải công nợ"));
   }, [myHouseholdInfo]);
 
   return (
@@ -29,7 +33,7 @@ export function ResidentChargesPage() {
         <h2 className="text-2xl font-bold tracking-tight">Công nợ của hộ gia đình</h2>
         <p className="text-muted-foreground text-sm">
           Theo dõi các khoản phí hàng tháng và trạng thái thanh toán của hộ{" "}
-          {myHouseholdInfo?.household.householdCode}
+          {myHouseholdInfo?.householdCode}
         </p>
       </div>
 

@@ -154,7 +154,7 @@ public class StatsService {
     @Transactional(readOnly = true)
     public CollectedResponse collected(LocalDateTime from, LocalDateTime to){
         if(from == null || to == null || !from.isBefore(to)){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "from must be before to");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thời điểm bắt đầu phải trước thời điểm kết thúc");
         }
         return new CollectedResponse(from, to, paymentRepo.sumPaidBetween(from, to));
     }
@@ -170,7 +170,7 @@ public class StatsService {
     /** period là tham số query: không phải ngày 1 -> 400 (handleOther giữ mã của ResponseStatusException). */
     private void requireFirstDay(LocalDate period){
         if(period == null || period.getDayOfMonth() != 1){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "period must be the first day of a month");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kỳ thu phải là ngày đầu tiên của tháng");
         }
     }
 }

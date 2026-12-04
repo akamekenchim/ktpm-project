@@ -64,7 +64,7 @@ export function ReceiptDialog({ open, onOpenChange, payment }: ReceiptDialogProp
               <div>{PAYMENT_METHOD_LABEL[payment.method]}</div>
 
               <div className="text-muted-foreground">Người thu:</div>
-              <div>@{payment.collectedByUsername}</div>
+              <div>{payment.collectedByUsername ? `@${payment.collectedByUsername}` : "—"}</div>
             </div>
 
             <Table>

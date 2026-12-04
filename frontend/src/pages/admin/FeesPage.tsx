@@ -1,5 +1,5 @@
-import { DollarSign, Lock, Plus, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { DollarSign, Lock, Pencil, Plus, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -52,8 +52,10 @@ import {
   FEE_CATEGORY_LABEL,
   formatDate,
   formatVnd,
+  toIsoDate,
 } from "@/lib/format";
-import { feeApi } from "@/mocks/api";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { feeApi } from "@/api";
 import {
   ApiError,
   type AppliesTo,
@@ -73,7 +75,7 @@ export function FeesPage() {
   const [feeCategory, setFeeCategory] = useState<FeeCategory>("MANDATORY");
   const [calcMethod, setCalcMethod] = useState<CalcMethod>("PER_M2");
   const [description, setDescription] = useState("");
-  const [startDate, setStartDate] = useState("2026-12-01");
+  const [startDate, setStartDate] = useState(() => toIsoDate());
 
   const [closeTarget, setCloseTarget] = useState<FeeResponse | null>(null);
 
@@ -81,19 +83,36 @@ export function FeesPage() {
   const [rates, setRates] = useState<FeeRateResponse[]>([]);
   const [appliesTo, setAppliesTo] = useState<AppliesTo>("ALL");
   const [rateAmount, setRateAmount] = useState("");
-  const [effectiveFrom, setEffectiveFrom] = useState("2027-01-01");
+  const [effectiveFrom, setEffectiveFrom] = useState(() => toIsoDate());
 
-  const load = useCallback(async () => {
-    const data = await feeApi.search({
-      name: search,
-      category: catFilter === "ALL" ? undefined : catFilter,
-    });
-    setFees(data);
-  }, [search, catFilter]);
+  const [busy, setBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const load = () => setReloadKey((k) => k + 1);
+  const debouncedSearch = useDebouncedValue(search);
+
+  const [editTarget, setEditTarget] = useState<FeeResponse | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editEnd, setEditEnd] = useState("");
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    feeApi
+      .search({
+        name: debouncedSearch,
+        category: catFilter === "ALL" ? undefined : catFilter,
+      })
+      .then((data) => {
+        if (!cancelled) setFees(data);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          toast.error(err instanceof ApiError ? err.message : "Không thể tải danh sách khoản thu");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, catFilter, reloadKey]);
 
   const handleCategoryChange = (cat: FeeCategory) => {
     setFeeCategory(cat);
@@ -102,6 +121,8 @@ export function FeesPage() {
 
   const handleAddFee = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       await feeApi.add({
         feeName,
@@ -117,11 +138,41 @@ export function FeesPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể tạo khoản thu");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openEdit = (f: FeeResponse) => {
+    setEditTarget(f);
+    setEditName(f.feeName);
+    setEditDesc(f.description ?? "");
+    setEditEnd(f.endDate ?? "");
+  };
+
+  const handleEditFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget || busy) return;
+    setBusy(true);
+    try {
+      await feeApi.update(editTarget.feeId, {
+        feeName: editName,
+        description: editDesc,
+        endDate: editEnd || null,
+      });
+      toast.success("Đã cập nhật khoản thu");
+      setEditTarget(null);
+      load();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể sửa khoản thu");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleCloseFee = async () => {
-    if (!closeTarget) return;
+    if (!closeTarget || busy) return;
+    setBusy(true);
     try {
       await feeApi.close(closeTarget.feeId);
       toast.success(`Đã đóng khoản thu ${closeTarget.feeName}`);
@@ -129,19 +180,26 @@ export function FeesPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể đóng khoản thu");
+    } finally {
+      setBusy(false);
     }
   };
 
   const openRates = async (fee: FeeResponse) => {
     setRateTarget(fee);
     setAppliesTo(fee.calcMethod === "PER_VEHICLE" ? "MOTORBIKE" : "ALL");
-    const data = await feeApi.getRates(fee.feeId);
-    setRates(data);
+    setRates([]);
+    try {
+      setRates(await feeApi.getRates(fee.feeId));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải đơn giá");
+    }
   };
 
   const handleAddRate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rateTarget) return;
+    if (!rateTarget || busy) return;
+    setBusy(true);
     try {
       await feeApi.addRate(rateTarget.feeId, {
         appliesTo,
@@ -154,6 +212,8 @@ export function FeesPage() {
       setRates(data);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể thêm đơn giá");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -235,6 +295,14 @@ export function FeesPage() {
                           Đơn giá
                         </Button>
                       )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Sửa khoản thu"
+                        onClick={() => openEdit(f)}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
                       {f.status === "ACTIVE" && (
                         <Button
                           variant="ghost"
@@ -263,7 +331,12 @@ export function FeesPage() {
           <form onSubmit={handleAddFee} className="space-y-3">
             <div className="space-y-1.5">
               <Label>Tên khoản thu</Label>
-              <Input value={feeName} onChange={(e) => setFeeName(e.target.value)} required />
+              <Input
+                maxLength={50}
+                value={feeName}
+                onChange={(e) => setFeeName(e.target.value)}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -309,13 +382,66 @@ export function FeesPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Mô tả</Label>
-              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Input
+                maxLength={128}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Tạo khoản thu</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Tạo khoản thu"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(editTarget)} onOpenChange={(o) => !o && setEditTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sửa khoản thu</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEditFee} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Tên khoản thu</Label>
+              <Input
+                maxLength={50}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Mô tả</Label>
+              <Input
+                maxLength={128}
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Ngày kết thúc</Label>
+              <Input
+                type="date"
+                min={editTarget?.startDate}
+                value={editEnd}
+                onChange={(e) => setEditEnd(e.target.value)}
+              />
+              <p className="text-muted-foreground text-xs">
+                Để trống nếu khoản thu chưa có ngày kết thúc. Cách tính và phân loại không sửa được.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
+                Hủy
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Lưu"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -331,7 +457,7 @@ export function FeesPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCloseFee}>Xác nhận đóng</AlertDialogAction>
+            <AlertDialogAction disabled={busy} onClick={handleCloseFee}>Xác nhận đóng</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -377,6 +503,7 @@ export function FeesPage() {
                 <Input
                   type="number"
                   min={0}
+                  max={9_000_000_000_000}
                   value={rateAmount}
                   onChange={(e) => setRateAmount(e.target.value)}
                   required
@@ -391,7 +518,7 @@ export function FeesPage() {
                   required
                 />
               </div>
-              <Button type="submit" size="sm" className="col-span-3 mt-1">
+              <Button type="submit" size="sm" className="col-span-3 mt-1" disabled={busy}>
                 Thêm mức giá mới
               </Button>
             </form>

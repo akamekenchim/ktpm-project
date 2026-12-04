@@ -29,7 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
-import { residentApi, userApi } from "@/mocks/api";
+import { residentApi, userApi } from "@/api";
 import {
   ApiError,
   type ResidentResponse,
@@ -43,16 +43,22 @@ export function UsersPage() {
   const [addOpen, setAddOpen] = useState(false);
 
   const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("1234567");
+  const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<UserRole>("RESIDENT");
   const [residentId, setResidentId] = useState("");
 
+  const [busy, setBusy] = useState(false);
+
   const load = useCallback(async () => {
-    const [us, res] = await Promise.all([userApi.getAll(), residentApi.search()]);
-    setUsers(us);
-    setResidents(res);
+    try {
+      const [us, res] = await Promise.all([userApi.getAll(), residentApi.search()]);
+      setUsers(us);
+      setResidents(res);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải danh sách tài khoản");
+    }
   }, []);
 
   useEffect(() => {
@@ -65,6 +71,8 @@ export function UsersPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       await userApi.register({
         username,
@@ -77,21 +85,28 @@ export function UsersPage() {
       toast.success("Đã tạo tài khoản mới");
       setAddOpen(false);
       setUsername("");
+      setPassword("");
       setFullName("");
       setEmail("");
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể tạo tài khoản");
+    } finally {
+      setBusy(false);
     }
   };
 
   const toggleEnabled = async (u: UserAccountResponse) => {
+    if (busy) return;
+    setBusy(true);
     try {
       await userApi.setEnabled(u.userId, !u.enabled);
       toast.success(u.enabled ? `Đã khóa tài khoản @${u.username}` : `Đã mở khóa @${u.username}`);
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Thao tác thất bại");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -146,7 +161,7 @@ export function UsersPage() {
                   </TableCell>
                   <TableCell className="text-xs">{formatDateTime(u.createdAt)}</TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" onClick={() => toggleEnabled(u)}>
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => toggleEnabled(u)}>
                       {u.enabled ? (
                         <>
                           <Lock className="mr-1 size-3.5" /> Khóa
@@ -174,13 +189,19 @@ export function UsersPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Tên đăng nhập</Label>
-                <Input value={username} onChange={(e) => setUsername(e.target.value)} required />
+                <Input
+                  maxLength={30}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>Mật khẩu (≥ 7 ký tự)</Label>
+                <Label>Mật khẩu (7-72 ký tự)</Label>
                 <Input
                   type="password"
                   minLength={7}
+                  maxLength={72}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -221,18 +242,20 @@ export function UsersPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Họ tên</Label>
-                <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                <Input maxLength={50} value={fullName} onChange={(e) => setFullName(e.target.value)} />
               </div>
               <div className="space-y-1.5">
                 <Label>Email</Label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Input type="email" maxLength={50} value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Tạo tài khoản</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Tạo tài khoản"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

@@ -1,5 +1,6 @@
 import { Eye, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { ReceiptDialog } from "@/components/shared/ReceiptDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,8 +22,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDateTime, formatPeriod, formatVnd, PAYMENT_METHOD_LABEL } from "@/lib/format";
-import { paymentApi } from "@/mocks/api";
-import type { PaymentResponse } from "@/types/api";
+import { paymentApi } from "@/api";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { ApiError, type PaymentResponse } from "@/types/api";
 
 export function PaymentsPage() {
   const [payments, setPayments] = useState<PaymentResponse[]>([]);
@@ -30,17 +32,26 @@ export function PaymentsPage() {
   const [methodFilter, setMethodFilter] = useState("ALL");
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentResponse | null>(null);
 
-  const load = useCallback(async () => {
-    const data = await paymentApi.getAll({
-      receiptNo: receiptSearch,
-      method: methodFilter === "ALL" ? undefined : methodFilter,
-    });
-    setPayments(data);
-  }, [receiptSearch, methodFilter]);
+  const debouncedReceipt = useDebouncedValue(receiptSearch);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    paymentApi
+      .getAll({
+        receiptNo: debouncedReceipt,
+        method: methodFilter === "ALL" ? undefined : methodFilter,
+      })
+      .then((data) => {
+        if (!cancelled) setPayments(data);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          toast.error(err instanceof ApiError ? err.message : "Không thể tải danh sách phiếu thu");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedReceipt, methodFilter]);
 
   return (
     <div className="space-y-4">

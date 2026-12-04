@@ -1,5 +1,6 @@
 import { Eye } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { ReceiptDialog } from "@/components/shared/ReceiptDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,8 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/context/AuthContext";
 import { formatDateTime, formatPeriod, formatVnd, PAYMENT_METHOD_LABEL } from "@/lib/format";
-import { paymentApi } from "@/mocks/api";
-import type { PaymentResponse } from "@/types/api";
+import { paymentApi } from "@/api";
+import { ApiError, type PaymentResponse } from "@/types/api";
 
 export function ResidentPaymentsPage() {
   const { myHouseholdInfo } = useAuth();
@@ -24,7 +25,12 @@ export function ResidentPaymentsPage() {
 
   useEffect(() => {
     if (!myHouseholdInfo) return;
-    paymentApi.getAll({ householdId: myHouseholdInfo.household.householdId }).then(setPayments);
+    paymentApi
+      .getAll({ householdId: myHouseholdInfo.householdId })
+      .then(setPayments)
+      .catch((err) =>
+        toast.error(err instanceof ApiError ? err.message : "Không thể tải lịch sử nộp phí")
+      );
   }, [myHouseholdInfo]);
 
   return (
@@ -32,7 +38,7 @@ export function ResidentPaymentsPage() {
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Lịch sử nộp phí</h2>
         <p className="text-muted-foreground text-sm">
-          Các phiếu thu đã ghi nhận cho hộ {myHouseholdInfo?.household.householdCode}
+          Các phiếu thu đã ghi nhận cho hộ {myHouseholdInfo?.householdCode}
         </p>
       </div>
 

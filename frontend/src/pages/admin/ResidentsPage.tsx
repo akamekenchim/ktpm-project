@@ -1,5 +1,5 @@
 import { History, Pencil, Plus, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,8 +40,10 @@ import {
   formatDate,
   GENDER_LABEL,
   RESIDENT_STATUS_LABEL,
+  toIsoDate,
 } from "@/lib/format";
-import { changeLogApi, householdApi, residentApi } from "@/mocks/api";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { changeLogApi, householdApi, residentApi } from "@/api";
 import {
   ApiError,
   type ChangeLogResponse,
@@ -73,33 +75,54 @@ export function ResidentsPage() {
   const [logs, setLogs] = useState<ChangeLogResponse[]>([]);
   const [addLogOpen, setAddLogOpen] = useState(false);
   const [changeType, setChangeType] = useState<ChangeType>("TAM_VANG");
-  const [fromDate, setFromDate] = useState("2026-12-01");
-  const [toDate, setToDate] = useState("");
+  const [fromDate, setFromDate] = useState(() => toIsoDate());
   const [logNote, setLogNote] = useState("");
 
   const [endLogTarget, setEndLogTarget] = useState<ChangeLogResponse | null>(null);
-  const [endToDate, setEndToDate] = useState("2026-12-01");
+  const [endToDate, setEndToDate] = useState(() => toIsoDate());
 
-  const load = useCallback(async () => {
-    const [res, hh] = await Promise.all([
-      residentApi.search(search, statusFilter === "ALL" ? undefined : statusFilter),
-      householdApi.getAll("ACTIVE"),
-    ]);
-    setResidents(res);
-    setActiveHouseholds(hh);
-  }, [search, statusFilter]);
+  const [busy, setBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const load = () => setReloadKey((k) => k + 1);
+  const debouncedSearch = useDebouncedValue(search);
+  const [yesterday] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return toIsoDate(d);
+  });
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    Promise.all([
+      residentApi.search(debouncedSearch, statusFilter === "ALL" ? undefined : statusFilter),
+      householdApi.getAll("ACTIVE"),
+    ])
+      .then(([res, hh]) => {
+        if (cancelled) return;
+        setResidents(res);
+        setActiveHouseholds(hh);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          toast.error(err instanceof ApiError ? err.message : "Không thể tải danh sách nhân khẩu");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, statusFilter, reloadKey]);
 
   const loadLogs = async (residentId: number) => {
-    const data = await changeLogApi.getHistory(residentId);
-    setLogs(data);
+    try {
+      setLogs(await changeLogApi.getHistory(residentId));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải lịch sử biến đổi");
+    }
   };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       await residentApi.add({
         householdId: Number(hhId),
@@ -119,12 +142,20 @@ export function ResidentsPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể thêm nhân khẩu");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editTarget) return;
+    if (!editTarget || busy) return;
+    // Backend không cho xóa trắng CCCD / SĐT đã nhập, nên chặn ở đây thay vì báo thành công giả.
+    if ((editTarget.idNumber && !idNumber.trim()) || (editTarget.phoneNumber && !phone.trim())) {
+      toast.error("Không thể xóa trắng CCCD hoặc số điện thoại đã nhập; hãy nhập giá trị mới");
+      return;
+    }
+    setBusy(true);
     try {
       await residentApi.update(editTarget.residentId, {
         fullName,
@@ -139,18 +170,22 @@ export function ResidentsPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể cập nhật");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleAddLog = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!logTarget) return;
+    if (!logTarget || busy) return;
+    setBusy(true);
     try {
       await changeLogApi.add({
         residentId: logTarget.residentId,
         changeType,
         fromDate,
-        toDate: toDate || null,
+        // Luôn null: nhập sẵn ngày kết thúc thì bản ghi tạm vắng/tạm trú không thể "Kết thúc" nữa
+        toDate: null,
         note: logNote || null,
       });
       toast.success("Đã ghi nhận biến đổi nhân khẩu");
@@ -159,12 +194,15 @@ export function ResidentsPage() {
       await Promise.all([loadLogs(logTarget.residentId), load()]);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể ghi nhận biến đổi");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleEndLog = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!endLogTarget || !logTarget) return;
+    if (!endLogTarget || !logTarget || busy) return;
+    setBusy(true);
     try {
       await changeLogApi.end(endLogTarget.residentLogId, { toDate: endToDate });
       toast.success("Đã kết thúc bản ghi biến đổi");
@@ -172,6 +210,8 @@ export function ResidentsPage() {
       await Promise.all([loadLogs(logTarget.residentId), load()]);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể kết thúc");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -192,6 +232,8 @@ export function ResidentsPage() {
             setIdNumber("");
             setPhone("");
             setRelation("Thành viên");
+            setResStatus("PERMANENT");
+            setGender("MALE");
             setAddOpen(true);
           }}
         >
@@ -266,6 +308,7 @@ export function ResidentsPage() {
                         title="Lịch sử biến đổi"
                         onClick={() => {
                           setLogTarget(r);
+                          setLogs([]);
                           loadLogs(r.residentId);
                         }}
                       >
@@ -321,17 +364,32 @@ export function ResidentsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Họ tên</Label>
-                <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+                <Input
+                  maxLength={50}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Quan hệ với chủ hộ</Label>
-                <Input value={relation} onChange={(e) => setRelation(e.target.value)} required />
+                <Input
+                  maxLength={30}
+                  value={relation}
+                  onChange={(e) => setRelation(e.target.value)}
+                  required
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Ngày sinh</Label>
-                <Input type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+                <Input
+                  type="date"
+                  max={yesterday}
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Giới tính</Label>
@@ -350,7 +408,18 @@ export function ResidentsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>CCCD (có thể bỏ trống)</Label>
-                <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+                <Input
+                  maxLength={17}
+                  value={idNumber}
+                  onChange={(e) => setIdNumber(e.target.value)}
+                />
+                <p className="text-muted-foreground text-xs">
+                  CCCD của người đã chuyển đi sẽ kích hoạt lại hồ sơ cũ.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Số điện thoại (có thể bỏ trống)</Label>
+                <Input maxLength={17} value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
               <div className="space-y-1.5">
                 <Label>Trạng thái ban đầu</Label>
@@ -372,7 +441,9 @@ export function ResidentsPage() {
               <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Thêm nhân khẩu</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Thêm nhân khẩu"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -388,28 +459,53 @@ export function ResidentsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Họ tên</Label>
-                <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+                <Input
+                  maxLength={50}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Quan hệ với chủ hộ</Label>
-                <Input value={relation} onChange={(e) => setRelation(e.target.value)} required />
+                <Input
+                  maxLength={30}
+                  value={relation}
+                  onChange={(e) => setRelation(e.target.value)}
+                  required
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>CCCD</Label>
-                <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+                <Input
+                  maxLength={17}
+                  required={Boolean(editTarget?.idNumber)}
+                  value={idNumber}
+                  onChange={(e) => setIdNumber(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Số điện thoại</Label>
-                <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <Input
+                  maxLength={17}
+                  required={Boolean(editTarget?.phoneNumber)}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
               </div>
             </div>
+            <p className="text-muted-foreground text-xs">
+              CCCD, số điện thoại đã nhập thì chỉ có thể đổi sang giá trị khác, không xóa trắng được.
+            </p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
                 Hủy
               </Button>
-              <Button type="submit">Lưu thay đổi</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Lưu thay đổi"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -427,7 +523,14 @@ export function ResidentsPage() {
           </SheetHeader>
           <div className="mt-6 space-y-4">
             {logTarget?.residentStatus !== "MOVED_OUT" && (
-              <Button size="sm" onClick={() => setAddLogOpen(true)}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setFromDate(toIsoDate());
+                  setLogNote("");
+                  setAddLogOpen(true);
+                }}
+              >
                 <Plus className="mr-2 size-4" />
                 Ghi nhận biến đổi mới
               </Button>
@@ -458,7 +561,10 @@ export function ResidentsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => setEndLogTarget(l)}
+                            onClick={() => {
+                              setEndToDate(toIsoDate());
+                              setEndLogTarget(l);
+                            }}
                           >
                             Kết thúc
                           </Button>
@@ -493,7 +599,7 @@ export function ResidentsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <div className="space-y-1.5">
                 <Label>Từ ngày</Label>
                 <Input
@@ -503,11 +609,13 @@ export function ResidentsPage() {
                   required
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label>Đến ngày (tùy chọn)</Label>
-                <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-              </div>
             </div>
+            {(changeType === "TAM_VANG" || changeType === "TAM_TRU") && (
+              <p className="text-muted-foreground text-xs">
+                Ngày về / ngày hết hạn dự kiến ghi ở Ghi chú (tối đa 30 ký tự). Khi thực tế kết thúc,
+                bấm "Kết thúc" ở dòng tương ứng trong lịch sử.
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label>Ghi chú (tối đa 30 ký tự)</Label>
               <Input
@@ -520,7 +628,9 @@ export function ResidentsPage() {
               <Button type="button" variant="outline" onClick={() => setAddLogOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Ghi nhận</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Ghi nhận"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -537,6 +647,7 @@ export function ResidentsPage() {
               <Label>Ngày kết thúc</Label>
               <Input
                 type="date"
+                min={endLogTarget?.fromDate}
                 value={endToDate}
                 onChange={(e) => setEndToDate(e.target.value)}
                 required
@@ -546,7 +657,9 @@ export function ResidentsPage() {
               <Button type="button" variant="outline" onClick={() => setEndLogTarget(null)}>
                 Hủy
               </Button>
-              <Button type="submit">Xác nhận kết thúc</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Xác nhận kết thúc"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

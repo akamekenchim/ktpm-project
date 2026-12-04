@@ -43,7 +43,7 @@ public class PaymentService {
         long due = charge.getAmountDue() == null ? 0L : charge.getAmountDue();
         long remaining = due - paymentRepo.sumPaidByCharge(charge.getChargeId());
         if(req.amount() > remaining){
-            throw new BusinessException("The amount exceeds the remaining amount due of this charge!");
+            throw new BusinessException("Số tiền nộp vượt quá số còn phải nộp của công nợ");
         }
 
         Payment p = new Payment();
@@ -76,7 +76,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public PaymentResponse getByReceipt(String receiptNo){
         Payment p = paymentRepo.findByReceiptNo(receiptNo).orElseThrow(() ->
-            new NotFoundException("C-Cannot find the payment with the given receipt number >_<")
+            new NotFoundException("Không tìm thấy phiếu thu với số biên lai đã cho")
         );
         return toResponses(List.of(p)).get(0);
     }
@@ -85,7 +85,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public List<PaymentResponse> getBetween(LocalDateTime from, LocalDateTime to){
         if(from == null || to == null || !from.isBefore(to)){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "from must be before to");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thời điểm bắt đầu phải trước thời điểm kết thúc");
         }
         return toResponses(paymentRepo.findByPaidAtGreaterThanEqualAndPaidAtLessThanOrderByPaidAtAsc(from, to));
     }

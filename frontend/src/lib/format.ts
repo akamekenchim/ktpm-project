@@ -45,8 +45,26 @@ export function formatPeriod(period: string | null | undefined): string {
   return `Tháng ${parts[1]}/${parts[0]}`;
 }
 
+/** Ngày theo múi giờ của máy (toISOString() là giờ UTC, lệch một ngày trước 7h sáng ở Việt Nam). */
+export function toIsoDate(date: Date = new Date()): string {
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${mm}-${dd}`;
+}
+
+/** Kỳ thu (ngày 1) của tháng này; offset -1 = tháng trước. */
+export function currentPeriod(offset = 0): string {
+  const now = new Date();
+  return toIsoDate(new Date(now.getFullYear(), now.getMonth() + offset, 1));
+}
+
+/** Hạn nộp mặc định: ngày `day` của tháng thuộc kỳ (luôn không trước kỳ). */
+export function defaultDueDate(period: string, day = 15): string {
+  return `${period.slice(0, 7)}-${String(day).padStart(2, "0")}`;
+}
+
 export function monthInputToPeriod(monthValue: string): string {
-  if (!monthValue) return "2026-12-01";
+  if (!monthValue) return currentPeriod();
   return `${monthValue.slice(0, 7)}-01`;
 }
 

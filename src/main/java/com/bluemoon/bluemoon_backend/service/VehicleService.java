@@ -31,16 +31,16 @@ public class VehicleService {
     @Transactional
     public VehicleResponse add(AddVehicleRequest req){
         Household h = householdRepo.findById(req.householdId()).orElseThrow(() ->
-            new NotFoundException("Cannot find the household with the given ID!"));
+            new NotFoundException("Không tìm thấy hộ gia đình"));
         if(!"ACTIVE".equals(h.getHouseholdStatus())){
-            throw new BusinessException("This household is not active, cannot register vehicles!");
+            throw new BusinessException("Hộ gia đình đã chuyển đi, không thể đăng ký xe");
         }
 
         LocalDate registered = req.registeredDate() != null ? req.registeredDate() : LocalDate.now();
         Vehicle v = vehicleRepo.findByPlateNumber(req.plateNumber()).orElse(null);
         if(v != null){
             if("ACTIVE".equals(v.getVehicleStatus())){
-                throw new BusinessException("This plate number is already registered!");
+                throw new BusinessException("Biển số xe đã được đăng ký");
             }
             // Xe đã CANCELLED: kích hoạt lại bản ghi cũ cho hộ mới
         } else {
@@ -63,17 +63,27 @@ public class VehicleService {
     @Transactional(readOnly = true)
     public VehicleResponse getByPlate(String plateNumber){
         Vehicle v = vehicleRepo.findByPlateNumber(plateNumber).orElseThrow(() ->
-            new NotFoundException("Cannot find the vehicle with the given plate number!"));
+            new NotFoundException("Không tìm thấy xe với biển số đã cho"));
         return VehicleResponse.from(v);
+    }
+
+    /** Tra cứu xe toàn chung cư; tham số null hoặc trắng = không lọc theo tham số đó. */
+    @Transactional(readOnly = true)
+    public List<VehicleResponse> search(String status, String type, String plate){
+        String s = normalizeFilter(status);
+        String t = normalizeFilter(type);
+        validateStatus(s);
+        if(t != null && !"MOTORBIKE".equals(t) && !"CAR".equals(t)){
+            throw new BusinessException("Loại xe chỉ có thể là MOTORBIKE hoặc CAR");
+        }
+        return vehicleRepo.search(s, t, normalizeFilter(plate)).stream().map(VehicleResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
     public List<VehicleResponse> getByHousehold(int householdId, String status){
-        if(status != null && !"ACTIVE".equals(status) && !"CANCELLED".equals(status)){
-            throw new BusinessException("Status can only be \"ACTIVE\" or \"CANCELLED\"!");
-        }
+        validateStatus(status);
         if(!householdRepo.existsById(householdId)){
-            throw new NotFoundException("Cannot find the household with the given ID!");
+            throw new NotFoundException("Không tìm thấy hộ gia đình");
         }
         List<Vehicle> list = new ArrayList<>();
         if(status == null){
@@ -98,7 +108,7 @@ public class VehicleService {
     public VehicleResponse cancel(int vehicleId){
         Vehicle v = findEntityById(vehicleId);
         if(!"ACTIVE".equals(v.getVehicleStatus())){
-            throw new BusinessException("This vehicle has already been cancelled!");
+            throw new BusinessException("Xe đã được hủy đăng ký trước đó");
         }
         v.setVehicleStatus("CANCELLED");
         return VehicleResponse.from(v);
@@ -118,8 +128,18 @@ public class VehicleService {
         }
     }
 
+    private void validateStatus(String status){
+        if(status != null && !"ACTIVE".equals(status) && !"CANCELLED".equals(status)){
+            throw new BusinessException("Trạng thái xe chỉ có thể là ACTIVE hoặc CANCELLED");
+        }
+    }
+
+    private String normalizeFilter(String value){
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+
     private Vehicle findEntityById(int vehicleId){
         return vehicleRepo.findById(vehicleId).orElseThrow(() ->
-            new NotFoundException("Cannot find the vehicle with the given ID!"));
+            new NotFoundException("Không tìm thấy xe"));
     }
 }

@@ -37,8 +37,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatDate, formatPeriod, formatVnd, RESIDENT_STATUS_LABEL } from "@/lib/format";
-import { apartmentApi, chargeApi, householdApi, paymentApi, residentApi, vehicleApi } from "@/mocks/api";
+import {
+  formatDate,
+  formatPeriod,
+  formatVnd,
+  RESIDENT_STATUS_LABEL,
+  toIsoDate,
+} from "@/lib/format";
+import { apartmentApi, chargeApi, householdApi, paymentApi, residentApi, vehicleApi } from "@/api";
 import {
   ApiError,
   type ApartmentResponse,
@@ -58,14 +64,14 @@ export function HouseholdsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [aptId, setAptId] = useState("");
   const [code, setCode] = useState("");
-  const [moveInDate, setMoveInDate] = useState("2026-12-01");
+  const [moveInDate, setMoveInDate] = useState(() => toIsoDate());
 
   const [editTarget, setEditTarget] = useState<HouseholdResponse | null>(null);
   const [editCode, setEditCode] = useState("");
   const [editMoveIn, setEditMoveIn] = useState("");
 
   const [moveOutTarget, setMoveOutTarget] = useState<HouseholdResponse | null>(null);
-  const [moveOutDate, setMoveOutDate] = useState("2026-12-01");
+  const [moveOutDate, setMoveOutDate] = useState(() => toIsoDate());
 
   const [detailTarget, setDetailTarget] = useState<HouseholdResponse | null>(null);
   const [detailResidents, setDetailResidents] = useState<ResidentResponse[]>([]);
@@ -73,13 +79,19 @@ export function HouseholdsPage() {
   const [detailCharges, setDetailCharges] = useState<ChargeResponse[]>([]);
   const [detailPayments, setDetailPayments] = useState<PaymentResponse[]>([]);
 
+  const [busy, setBusy] = useState(false);
+
   const load = useCallback(async () => {
+    try {
     const [hh, vac] = await Promise.all([
       householdApi.getAll(statusFilter === "ALL" ? undefined : statusFilter),
       apartmentApi.getAll("VACANT"),
     ]);
     setHouseholds(hh);
     setVacantApartments(vac);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải danh sách hộ gia đình");
+    }
   }, [statusFilter]);
 
   useEffect(() => {
@@ -94,6 +106,8 @@ export function HouseholdsPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       await householdApi.add({
         apartmentId: Number(aptId),
@@ -106,12 +120,15 @@ export function HouseholdsPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể thêm hộ gia đình");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editTarget) return;
+    if (!editTarget || busy) return;
+    setBusy(true);
     try {
       await householdApi.update(editTarget.householdId, {
         householdCode: editCode,
@@ -122,12 +139,15 @@ export function HouseholdsPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể cập nhật");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleMoveOut = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!moveOutTarget) return;
+    if (!moveOutTarget || busy) return;
+    setBusy(true);
     try {
       await householdApi.moveOut(moveOutTarget.householdId, { moveOutDate });
       toast.success(`Hộ ${moveOutTarget.householdCode} đã chuyển đi`);
@@ -135,21 +155,31 @@ export function HouseholdsPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể thực hiện chuyển đi");
+    } finally {
+      setBusy(false);
     }
   };
 
   const openDetail = async (hh: HouseholdResponse) => {
     setDetailTarget(hh);
-    const [res, veh, chg, pay] = await Promise.all([
-      residentApi.search(undefined, undefined, hh.householdId),
-      vehicleApi.getAll({ householdId: hh.householdId }),
-      chargeApi.getByHousehold(hh.householdId),
-      paymentApi.getAll({ householdId: hh.householdId }),
-    ]);
-    setDetailResidents(res);
-    setDetailVehicles(veh);
-    setDetailCharges(chg);
-    setDetailPayments(pay);
+    setDetailResidents([]);
+    setDetailVehicles([]);
+    setDetailCharges([]);
+    setDetailPayments([]);
+    try {
+      const [res, veh, chg, pay] = await Promise.all([
+        residentApi.search(undefined, undefined, hh.householdId),
+        vehicleApi.getAll({ householdId: hh.householdId }),
+        chargeApi.getByHousehold(hh.householdId),
+        paymentApi.getAll({ householdId: hh.householdId }),
+      ]);
+      setDetailResidents(res);
+      setDetailVehicles(veh);
+      setDetailCharges(chg);
+      setDetailPayments(pay);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải chi tiết hộ");
+    }
   };
 
   return (
@@ -164,6 +194,7 @@ export function HouseholdsPage() {
         <Button
           onClick={() => {
             setAptId(vacantApartments[0] ? String(vacantApartments[0].apartmentId) : "");
+            setMoveInDate(toIsoDate());
             setAddOpen(true);
           }}
         >
@@ -243,7 +274,10 @@ export function HouseholdsPage() {
                           size="icon"
                           className="text-destructive"
                           title="Ghi nhận chuyển đi"
-                          onClick={() => setMoveOutTarget(hh)}
+                          onClick={() => {
+                            setMoveOutDate(toIsoDate());
+                            setMoveOutTarget(hh);
+                          }}
                         >
                           <LogOut className="size-4" />
                         </Button>
@@ -287,6 +321,7 @@ export function HouseholdsPage() {
               <div className="space-y-2">
                 <Label>Mã hộ gia đình</Label>
                 <Input
+                  maxLength={15}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="HK-P805"
@@ -297,6 +332,7 @@ export function HouseholdsPage() {
                 <Label>Ngày chuyển vào</Label>
                 <Input
                   type="date"
+                  max={toIsoDate()}
                   value={moveInDate}
                   onChange={(e) => setMoveInDate(e.target.value)}
                   required
@@ -306,7 +342,9 @@ export function HouseholdsPage() {
                 <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
                   Hủy
                 </Button>
-                <Button type="submit">Xác nhận</Button>
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Đang lưu..." : "Xác nhận"}
+                </Button>
               </DialogFooter>
             </form>
           )}
@@ -322,12 +360,18 @@ export function HouseholdsPage() {
           <form onSubmit={handleEdit} className="space-y-4">
             <div className="space-y-2">
               <Label>Mã hộ gia đình</Label>
-              <Input value={editCode} onChange={(e) => setEditCode(e.target.value)} required />
+              <Input
+                maxLength={15}
+                value={editCode}
+                onChange={(e) => setEditCode(e.target.value)}
+                required
+              />
             </div>
             <div className="space-y-2">
               <Label>Ngày chuyển vào</Label>
               <Input
                 type="date"
+                max={toIsoDate()}
                 value={editMoveIn}
                 onChange={(e) => setEditMoveIn(e.target.value)}
                 required
@@ -337,7 +381,9 @@ export function HouseholdsPage() {
               <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
                 Hủy
               </Button>
-              <Button type="submit">Lưu</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Lưu"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -361,6 +407,7 @@ export function HouseholdsPage() {
               <Label>Ngày chuyển đi</Label>
               <Input
                 type="date"
+                max={toIsoDate()}
                 value={moveOutDate}
                 onChange={(e) => setMoveOutDate(e.target.value)}
                 required
@@ -370,7 +417,7 @@ export function HouseholdsPage() {
               <Button type="button" variant="outline" onClick={() => setMoveOutTarget(null)}>
                 Hủy
               </Button>
-              <Button type="submit" variant="destructive">
+              <Button type="submit" variant="destructive" disabled={busy}>
                 Xác nhận chuyển đi
               </Button>
             </DialogFooter>

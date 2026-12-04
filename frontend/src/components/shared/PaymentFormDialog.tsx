@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPeriod, formatVnd } from "@/lib/format";
-import { paymentApi } from "@/mocks/api";
+import { paymentApi } from "@/api";
 import { ApiError, type ChargeResponse, type PaymentMethod, type PaymentResponse } from "@/types/api";
 
 interface PaymentFormDialogProps {
@@ -57,6 +57,7 @@ export function PaymentFormDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     const numAmount = Number(amount);
     if (!Number.isFinite(numAmount) || numAmount <= 0) {
@@ -87,7 +88,8 @@ export function PaymentFormDialog({
         <DialogHeader>
           <DialogTitle>Lập phiếu thu tiền</DialogTitle>
           <DialogDescription>
-            Hộ <strong>{charge.householdCode}</strong> ({charge.apartmentCode}) ·{" "}
+            Hộ <strong>{charge.householdCode}</strong>
+            {charge.apartmentCode && ` (${charge.apartmentCode})`} ·{" "}
             {charge.feeName} · {formatPeriod(charge.period)}
           </DialogDescription>
         </DialogHeader>

@@ -50,20 +50,32 @@ public class ResidentService {
         }
 
         String idNumber = normalizeIdNumber(req.idNumber());
-        if(idNumber != null && residentRepo.existsByIdNumber(idNumber)){
-            throw new BusinessException("Số CCCD đã tồn tại");
-        }
+        String newStatus = req.residentStatus() == null ? PERMANENT : req.residentStatus();
 
-        Resident resident = new Resident();
+        Resident resident = null;
+        if(idNumber != null && residentRepo.existsByIdNumber(idNumber)){
+            Resident existing = residentRepo.findByIdNumber(idNumber).orElse(null);
+            // Chỉ người đã chuyển đi (MOVED_OUT) mới được kích hoạt lại; còn lại là trùng CCCD
+            if(existing == null || !MOVED_OUT.equals(existing.getResidentStatus())){
+                throw new BusinessException("Số CCCD đã tồn tại");
+            }
+            resident = existing;
+            // Trường tùy chọn không gửi thì giữ giá trị cũ
+            if(req.dateOfBirth() != null) resident.setDateOfBirth(req.dateOfBirth());
+            if(req.gender() != null) resident.setGender(req.gender());
+            if(req.phoneNumber() != null) resident.setPhoneNumber(req.phoneNumber());
+        } else {
+            resident = new Resident();
+            resident.setIdNumber(idNumber);
+            resident.setDateOfBirth(req.dateOfBirth());
+            resident.setGender(req.gender());
+            resident.setPhoneNumber(req.phoneNumber());
+        }
         resident.setHousehold(household);
         resident.setFullName(req.fullName());
-        resident.setDateOfBirth(req.dateOfBirth());
-        resident.setGender(req.gender());
-        resident.setIdNumber(idNumber);
-        resident.setPhoneNumber(req.phoneNumber());
         resident.setRelationToOwner(req.relationToOwner());
         // Status do service gán, client chỉ chọn PERMANENT/TEMPORARY, thiếu thì mặc định PERMANENT
-        resident.setResidentStatus(req.residentStatus() == null ? PERMANENT : req.residentStatus());
+        resident.setResidentStatus(newStatus);
 
         Resident saved = residentRepo.save(resident);
         return ResidentResponse.from(saved);

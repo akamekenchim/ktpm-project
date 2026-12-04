@@ -30,16 +30,15 @@ npm run build    # Kiểm tra TypeScript (tsc -b) & build production
 
 ---
 
-## Tài khoản dùng thử & Dữ liệu Mock
+## Kết nối backend
 
-Hiện tại toàn bộ API được mock trực tiếp tại `src/mocks/api.ts` và lưu trạng thái trên `localStorage` (`bluemoon_mock_db_v1`). Bạn có thể bấm nút **"Khôi phục mẫu"** trên thanh topbar bất kỳ lúc nào để đặt lại dữ liệu về trạng thái ban đầu.
+Giao diện gọi backend Spring Boot thật, mặc định ở `http://localhost:8080`. Muốn đổi địa chỉ thì tạo file `.env.local` trong `frontend/`:
 
-| Vai trò | Tên đăng nhập | Mật khẩu | Ghi chú |
-|---|---|---|---|
-| `ADMIN` | `admin` | `admin123` | Toàn quyền quản trị & thống kê |
-| `RESIDENT` | `cudan.p601` | `cudan123` | Cư dân căn P601 (hộ `HK-P601`) |
-| `RESIDENT` | `cudan.p1202` | `cudan123` | Cư dân căn P1202 (hộ `HK-P1202`) |
-| `RESIDENT` | `cudan.khoa` | `cudan123` | Tài khoản bị khóa (test lỗi `401`) |
+```
+VITE_API_URL=http://localhost:8080
+```
+
+Backend chỉ cho phép gọi từ địa chỉ khai báo trong `app.cors.allowed-origins` (mặc định `http://localhost:5173`). Đăng nhập bằng tài khoản quản trị khai báo ở `app.bootstrap-admin.*` trong `application.properties`, rồi tạo tài khoản cư dân ở màn hình Tài khoản.
 
 ---
 
@@ -54,7 +53,6 @@ src/
 ├── context/             # AuthContext, ThemeContext (Sáng/Tối)
 ├── hooks/               # Custom hooks (use-mobile)
 ├── lib/                 # utils.ts (cn), format.ts (tiền VNĐ, ngày, kỳ thu, nhãn)
-├── mocks/               # seed.ts, db.ts, api.ts (Mock DB + 9 phân hệ API)
 ├── pages/
 │   ├── account/         # AccountPage (hồ sơ & đổi mật khẩu)
 │   ├── admin/           # Dashboard, Stats, Apartments, Households, Residents, Vehicles, Fees, Charges, Payments, Users
@@ -77,5 +75,8 @@ src/
      ```
 2. **Định dạng dữ liệu**:
    - Luôn dùng các hàm trong `src/lib/format.ts` (`formatVnd`, `formatArea`, `formatDate`, `formatDateTime`, `formatPeriod`) để hiển thị thống nhất.
-3. **Chuyển sang gọi Backend thật**:
-   - Khi backend Spring Boot hoàn thiện các endpoint và Spring Security (JWT), chỉ cần thay phần cài đặt các hàm trong `src/mocks/api.ts` bằng `fetch` / `axios` gọi tới `http://localhost:8080/api/...` kèm header `Authorization: Bearer <token>` (giữ nguyên chữ ký hàm và kiểu trả về trong `src/types/api.ts`).
+3. **Gọi backend**:
+   - Trang chỉ gọi các hàm trong `@/api`, không tự `fetch`. Lỗi luôn là `ApiError`, `message` hiển thị được cho người dùng.
+   - Cư dân (`RESIDENT`) chỉ gọi được công nợ và phiếu thu của hộ mình.
+4. **Ngày giờ**:
+   - Backend dùng ngày giờ không múi giờ. Lấy ngày hôm nay bằng `toIsoDate()`, kỳ thu bằng `currentPeriod()`, không dùng `toISOString()`.

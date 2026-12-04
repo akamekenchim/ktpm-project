@@ -277,4 +277,27 @@ class VehicleServiceTest {
             assertThat(b.getVehicleStatus()).isEqualTo("CANCELLED");
         }
     }
+
+    @Nested
+    class Search {
+        @Test
+        void blankParams_meanNoFilter() {
+            when(vehicleRepo.search(null, null, null))
+                    .thenReturn(List.of(vehicle(5, household(1, "H01", "ACTIVE"), "59A-1", "CAR", "ACTIVE")));
+
+            assertThat(service.search("", " ", null)).extracting(VehicleResponse::householdCode).containsExactly("H01");
+        }
+
+        @Test
+        void params_areTrimmedAndPassed() {
+            service.search("ACTIVE", "CAR", " 59a ");
+            verify(vehicleRepo).search("ACTIVE", "CAR", "59a");
+        }
+
+        @Test
+        void unknownStatusOrType_throws() {
+            assertThatThrownBy(() -> service.search("SOLD", null, null)).isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> service.search(null, "BICYCLE", null)).isInstanceOf(BusinessException.class);
+        }
+    }
 }

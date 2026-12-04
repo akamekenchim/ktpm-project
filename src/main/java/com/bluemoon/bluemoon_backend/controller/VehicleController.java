@@ -31,6 +31,14 @@ public class VehicleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.add(req));
     }
 
+    @GetMapping ("/api/vehicles")
+    public ResponseEntity<List<VehicleResponse>> search(
+            @RequestParam (name = "status", required = false) String status,
+            @RequestParam (name = "type", required = false) String type,
+            @RequestParam (name = "plate", required = false) String plate){
+        return ResponseEntity.ok(service.search(status, type, plate));
+    }
+
     @GetMapping ("/api/vehicles/{id}")
     public ResponseEntity<VehicleResponse> getById(@PathVariable("id") int vehicleId){
         return ResponseEntity.ok(service.getById(vehicleId));

@@ -1,23 +1,24 @@
 # Tiến độ BlueMoon (cập nhật 2026-12-04)
 
-`./mvnw test`: 573 pass, 0 fail, 0 skip. Trong đó `FullFlowIntegrationTest` và `BluemoonBackendApplicationTests` cần MySQL đang chạy.
+`./mvnw test`: 593 pass, 0 fail, 0 skip. Trong đó `FullFlowIntegrationTest` và `BluemoonBackendApplicationTests` cần MySQL đang chạy.
 
 ## Vehicle, Fee + FeeRate, Charge, Payment, Thống kê — xong
 - Endpoint: đúng mục 1, 4, 6, 7, 8 của tài liệu thiết kế.
 - Test: DTO, service, controller cho từng luồng; luồng đầy đủ chạy với MySQL thật trong `FullFlowIntegrationTest` (tự rollback).
-- Curl: `scripts/curl/*.sh` **chưa chạy** (cần tài khoản ADMIN; dữ liệu script tạo ra không tự xóa, `charge.sh` sinh charge cho mọi hộ đang ở).
+- Curl: `scripts/curl/*.sh` đã chạy, tất cả pass (trên database thử). Dữ liệu script tạo ra không tự xóa, `charge.sh` sinh charge cho mọi hộ đang ở.
 - Lệch so với thiết kế: không.
 
 ## Resident, ResidentChangeLog, Household — xong
 - Hộ chuyển đi: nhân khẩu thành MOVED_OUT và xe bị hủy trong cùng transaction.
-- Curl: `src/test/TestResident.sh`, `src/test/TestHousehold.sh` đã thêm bước đăng nhập, **chưa chạy lại**.
+- Curl: `src/test/TestResident.sh`, `src/test/TestHousehold.sh` đã thêm bước đăng nhập và đã chạy lại (trên database thử).
 
 ## Đăng nhập (Spring Security + JWT) — xong
 - Endpoint: `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/users/me/password`, `PATCH /api/users/me`, `POST /api/users`, `POST /api/users/{id}/disable|enable`.
 - Lệch so với thiết kế:
   - Endpoint không nêu riêng chỉ cho ADMIN (thiết kế ghi "đã đăng nhập"), vì nếu không RESIDENT xem và sửa được mọi thứ.
   - Mỗi request có token đều kiểm tra lại tài khoản trong DB: bị khóa, bị xóa hoặc đổi vai trò thì 401 ngay.
-- Chưa làm: chặn khóa ADMIN cuối cùng, thu hồi token khi đổi mật khẩu, giới hạn số lần đăng nhập sai.
+- Không khóa được ADMIN đang hoạt động cuối cùng (409).
+- Chưa làm: thu hồi token khi đổi mật khẩu, giới hạn số lần đăng nhập sai.
 
 ## File dùng chung đã sửa
 - `pom.xml`: thêm starter security, oauth2-resource-server, security-test; bỏ `spring-security-crypto` (đã có trong starter).
@@ -26,9 +27,20 @@
 - `application.properties.example`: thêm `app.jwt.*`, `app.bootstrap-admin.*`.
 - `02_constraints_primary_key.sql`, `03_constraints_foreign_key.sql`: sửa dòng chú thích `------` thành `-- ------`, vì MySQL báo lỗi cú pháp 1064. Không đổi câu lệnh SQL nào.
 
-## Ghi chú cho frontend
-- Frontend đang dùng dữ liệu mock (`frontend/src/mocks/api.ts`), chưa gọi backend.
-- Backend chưa có API tương ứng cho: danh sách tài khoản, danh sách toàn bộ xe, thống kê mọi khoản thu một lần, lọc payment theo hộ/phương thức.
-- RESIDENT không biết `householdId` của mình: `/api/auth/me` chỉ trả `residentId`, trong khi xem phí cần `householdId`.
-- Trang chủ cư dân gọi nhân khẩu và xe của hộ; backend trả 403 vì thiết kế chỉ cho RESIDENT xem charge và payment.
-- Tìm `"nguyen"` có khớp `"Nguyễn"` không: chưa kiểm tra.
+## Frontend — xong, đã nối backend
+- Mọi màn hình gọi API thật qua `frontend/src/api/`; đã bỏ dữ liệu mock.
+- Đã kiểm tra trên database thử riêng: 58 bước phủ 13 yêu cầu của đề (bảng trong `docs/frontend-plan.md`) chạy qua `frontend/src/api` với backend và MySQL thật. 15 trang render không lỗi.
+- Chưa kiểm tra: bấm thử từng nút trên trình duyệt thật.
+- Lệch so với thiết kế: tạm vắng/tạm trú không nhập sẵn ngày kết thúc (backend chỉ cho kết thúc bản ghi chưa có ngày này); ngày dự kiến ghi ở Ghi chú.
+- Cư dân chỉ xem công nợ và lịch sử nộp của hộ mình, đúng quyết định đã chốt.
+
+## Bổ sung sau khi đối chiếu đề
+- Người đã chuyển đi quay lại hoặc sang căn khác: thêm nhân khẩu bằng CCCD cũ thì hồ sơ cũ được kích hoạt lại và gán hộ mới (lệch thiết kế: trước đây trả 409). CCCD của người đang ở vẫn 409. Lịch sử biến đổi cũ được giữ; bản ghi tạm vắng/tạm trú chưa kết thúc từ trước vẫn còn mở.
+- Thông báo lỗi của backend đã chuyển hết sang tiếng Việt.
+- Thông báo thu tiền: phiếu in được cho từng hộ theo kỳ ở màn hình Công nợ; cư dân thấy nhắc nợ ở trang chủ. Không gửi email/tin nhắn.
+
+## Thay đổi API backend để nối frontend (lý do)
+- `GET /api/users` (ADMIN): màn hình Tài khoản cần danh sách để khóa/mở; không có endpoint nào ghép ra được.
+- `GET /api/vehicles?status=&type=&plate=` (ADMIN): nếu không có, màn hình Xe phải gọi một request cho mỗi hộ. Đề bài cũng yêu cầu tra cứu, tìm kiếm.
+- `UserAccountResponse` thêm `householdId`, `householdCode`, `apartmentCode`: cư dân cần mã hộ của mình để gọi API xem phí.
+- `POST /api/users/{id}/disable`: từ chối (409) nếu đó là ADMIN đang hoạt động cuối cùng.

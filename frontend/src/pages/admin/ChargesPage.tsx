@@ -1,6 +1,7 @@
-import { Pencil, Plus, Sparkles, Wallet } from "lucide-react";
+import { Bell, Pencil, Plus, Sparkles, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PaymentNoticeDialog } from "@/components/shared/PaymentNoticeDialog";
 import { PaymentFormDialog } from "@/components/shared/PaymentFormDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -33,13 +34,15 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  currentPeriod,
+  defaultDueDate,
   formatDate,
   formatPeriod,
   formatVnd,
   monthInputToPeriod,
   periodToMonthInput,
 } from "@/lib/format";
-import { chargeApi, feeApi, householdApi, paymentApi } from "@/mocks/api";
+import { chargeApi, feeApi, householdApi, paymentApi } from "@/api";
 import {
   ApiError,
   type ChargeResponse,
@@ -49,13 +52,16 @@ import {
 } from "@/types/api";
 
 export function ChargesPage() {
-  const [period, setPeriod] = useState("2026-12-01");
+  const [period, setPeriod] = useState(() => currentPeriod());
   const [charges, setCharges] = useState<ChargeResponse[]>([]);
   const [unpaid, setUnpaid] = useState<ChargeResponse[]>([]);
   const [overdue, setOverdue] = useState<ChargeResponse[]>([]);
 
   const [genOpen, setGenOpen] = useState(false);
-  const [genDueDate, setGenDueDate] = useState("2026-12-15");
+  // null = dùng hạn mặc định theo kỳ đang chọn (ngày 15 / ngày 20), đổi kỳ thì đặt lại
+  const [genDueOverride, setGenDueOverride] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
   const [genResult, setGenResult] = useState<GenerateChargesResult | null>(null);
 
   const [manualOpen, setManualOpen] = useState(false);
@@ -64,20 +70,57 @@ export function ChargesPage() {
   const [mHhId, setMHhId] = useState("");
   const [mFeeId, setMFeeId] = useState("");
   const [mAmount, setMAmount] = useState("");
-  const [mDueDate, setMDueDate] = useState("2026-12-20");
+  const [mDueOverride, setMDueOverride] = useState<string | null>(null);
   const [payNow, setPayNow] = useState(false);
 
   const [editTarget, setEditTarget] = useState<ChargeResponse | null>(null);
   const [editAmount, setEditAmount] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
 
+  const [noticeTarget, setNoticeTarget] = useState<ChargeResponse | null>(null);
+  const [noticeCharges, setNoticeCharges] = useState<ChargeResponse[]>([]);
+  const [noticeLoading, setNoticeLoading] = useState(false);
+  const [noticeKey, setNoticeKey] = useState(0);
   const [payTarget, setPayTarget] = useState<ChargeResponse | null>(null);
 
+  // Phiếu thông báo theo kỳ của dòng được bấm, gồm mọi khoản của hộ trong kỳ đó (kể cả đã đóng đủ)
+  useEffect(() => {
+    if (!noticeTarget) return;
+    let cancelled = false;
+    setNoticeLoading(true);
+    setNoticeCharges([]);
+    chargeApi
+      .getByHousehold(noticeTarget.householdId)
+      .then((list) => {
+        if (!cancelled) setNoticeCharges(list.filter((c) => c.period === noticeTarget.period));
+      })
+      .catch((err) => {
+        if (!cancelled)
+          toast.error(err instanceof ApiError ? err.message : "Không thể tải thông báo thu tiền");
+      })
+      .finally(() => {
+        if (!cancelled) setNoticeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [noticeTarget, noticeKey]);
+
+  const genDueDate = genDueOverride ?? defaultDueDate(period, 15);
+  const mDueDate = mDueOverride ?? defaultDueDate(period, 20);
+
+  const changePeriod = (value: string) => {
+    setPeriod(value);
+    setGenDueOverride(null);
+    setMDueOverride(null);
+  };
+
   const load = useCallback(async () => {
+    try {
     const [all, unp, ov, hh, fs] = await Promise.all([
       chargeApi.getByPeriod(period),
       chargeApi.getUnpaid(period),
-      chargeApi.getOverdue("2026-12-01"),
+      chargeApi.getOverdue(),
       householdApi.getAll("ACTIVE"),
       feeApi.search({ status: "ACTIVE" }),
     ]);
@@ -86,6 +129,9 @@ export function ChargesPage() {
     setOverdue(ov);
     setHouseholds(hh);
     setManualFees(fs.filter((f) => f.calcMethod === "MANUAL"));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải danh sách công nợ");
+    }
   }, [period]);
 
   useEffect(() => {
@@ -94,6 +140,8 @@ export function ChargesPage() {
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       const res = await chargeApi.generate({ period, dueDate: genDueDate || null });
       setGenResult(res);
@@ -101,19 +149,30 @@ export function ChargesPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể sinh công nợ");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleAddManual = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    let created: ChargeResponse;
     try {
-      const created = await chargeApi.addManual({
+      created = await chargeApi.addManual({
         householdId: Number(mHhId),
         feeId: Number(mFeeId),
         period,
         amountDue: Number(mAmount),
         dueDate: mDueDate || null,
       });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể thêm công nợ");
+      setBusy(false);
+      return;
+    }
+    try {
       if (payNow && created.amountDue > 0) {
         await paymentApi.add({
           chargeId: created.chargeId,
@@ -122,18 +181,33 @@ export function ChargesPage() {
           note: "Thu ngay khi ghi nhận",
         });
       }
-      toast.success("Đã ghi nhận công nợ nhập tay");
+      toast.success(
+        payNow && created.amountDue > 0
+          ? "Đã ghi nhận công nợ và thu tiền mặt"
+          : "Đã ghi nhận công nợ nhập tay"
+      );
+    } catch (err) {
+      toast.error(
+        `Công nợ đã được tạo nhưng chưa thu được tiền: ${
+          err instanceof ApiError ? err.message : "lỗi không xác định"
+        }. Hãy thu tiền ở danh sách công nợ.`
+      );
+    } finally {
       setManualOpen(false);
       setMAmount("");
+      setBusy(false);
       load();
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Không thể thêm công nợ");
     }
   };
 
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editTarget) return;
+    if (!editTarget || busy) return;
+    if (editTarget.dueDate && !editDueDate) {
+      toast.error("Không thể xóa trắng hạn nộp; hãy chọn một ngày khác");
+      return;
+    }
+    setBusy(true);
     try {
       await chargeApi.update(editTarget.chargeId, {
         amountDue: Number(editAmount),
@@ -144,10 +218,24 @@ export function ChargesPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể sửa công nợ");
+    } finally {
+      setBusy(false);
     }
   };
 
-  const renderTable = (rows: ChargeResponse[]) => (
+  const matches = (c: ChargeResponse) => {
+    const q = search.trim().toLowerCase();
+    return (
+      !q ||
+      c.householdCode.toLowerCase().includes(q) ||
+      (c.apartmentCode ?? "").toLowerCase().includes(q) ||
+      c.feeName.toLowerCase().includes(q)
+    );
+  };
+
+  const renderTable = (allRows: ChargeResponse[]) => {
+    const rows = allRows.filter(matches);
+    return (
     <Table>
       <TableHeader>
         <TableRow>
@@ -189,6 +277,17 @@ export function ChargesPage() {
               <TableCell>{formatDate(c.dueDate)}</TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Thông báo thu tiền của hộ"
+                    onClick={() => {
+                      setNoticeKey((k) => k + 1);
+                      setNoticeTarget(c);
+                    }}
+                  >
+                    <Bell className="size-4" />
+                  </Button>
                   {c.paidAmount === 0 && (
                     <Button
                       variant="ghost"
@@ -216,7 +315,8 @@ export function ChargesPage() {
         )}
       </TableBody>
     </Table>
-  );
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -229,16 +329,23 @@ export function ChargesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
+            className="w-52"
+            placeholder="Tìm mã hộ, căn hộ, khoản thu..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Input
             type="month"
             className="w-40"
             value={periodToMonthInput(period)}
-            onChange={(e) => setPeriod(monthInputToPeriod(e.target.value))}
+            onChange={(e) => changePeriod(monthInputToPeriod(e.target.value))}
           />
           <Button
             variant="outline"
             onClick={() => {
               setMHhId(households[0] ? String(households[0].householdId) : "");
               setMFeeId(manualFees[0] ? String(manualFees[0].feeId) : "");
+              setMDueOverride(null);
               setManualOpen(true);
             }}
           >
@@ -248,6 +355,7 @@ export function ChargesPage() {
           <Button
             onClick={() => {
               setGenResult(null);
+              setGenDueOverride(null);
               setGenOpen(true);
             }}
           >
@@ -303,8 +411,9 @@ export function ChargesPage() {
               <Label>Hạn nộp dự kiến</Label>
               <Input
                 type="date"
+                min={period}
                 value={genDueDate}
-                onChange={(e) => setGenDueDate(e.target.value)}
+                onChange={(e) => setGenDueOverride(e.target.value)}
               />
             </div>
 
@@ -325,7 +434,9 @@ export function ChargesPage() {
               <Button type="button" variant="outline" onClick={() => setGenOpen(false)}>
                 Đóng
               </Button>
-              <Button type="submit">Chạy sinh công nợ</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang chạy..." : "Chạy sinh công nợ"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -374,6 +485,7 @@ export function ChargesPage() {
                 <Input
                   type="number"
                   min={0}
+                  max={9_000_000_000_000}
                   value={mAmount}
                   onChange={(e) => setMAmount(e.target.value)}
                   required
@@ -383,8 +495,9 @@ export function ChargesPage() {
                 <Label>Hạn nộp</Label>
                 <Input
                   type="date"
+                  min={period}
                   value={mDueDate}
-                  onChange={(e) => setMDueDate(e.target.value)}
+                  onChange={(e) => setMDueOverride(e.target.value)}
                 />
               </div>
             </div>
@@ -402,7 +515,9 @@ export function ChargesPage() {
               <Button type="button" variant="outline" onClick={() => setManualOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Lưu công nợ</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Lưu công nợ"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -429,19 +544,36 @@ export function ChargesPage() {
               <Label>Hạn nộp</Label>
               <Input
                 type="date"
+                min={editTarget?.period}
+                required={Boolean(editTarget?.dueDate)}
                 value={editDueDate}
                 onChange={(e) => setEditDueDate(e.target.value)}
               />
+              {editTarget?.dueDate && (
+                <p className="text-muted-foreground text-xs">Hạn nộp đã đặt thì không thể xóa trắng.</p>
+              )}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
                 Hủy
               </Button>
-              <Button type="submit">Lưu</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Lưu"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      <PaymentNoticeDialog
+        open={Boolean(noticeTarget)}
+        onOpenChange={(o) => !o && setNoticeTarget(null)}
+        householdCode={noticeTarget?.householdCode ?? ""}
+        apartmentCode={noticeTarget?.apartmentCode}
+        period={noticeTarget?.period ?? period}
+        loading={noticeLoading}
+        charges={noticeCharges}
+      />
 
       <PaymentFormDialog
         open={Boolean(payTarget)}

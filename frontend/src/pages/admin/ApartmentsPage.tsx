@@ -41,7 +41,7 @@ import {
   formatArea,
   formatDate,
 } from "@/lib/format";
-import { apartmentApi } from "@/mocks/api";
+import { apartmentApi } from "@/api";
 import {
   ApiError,
   type ApartmentResponse,
@@ -68,9 +68,15 @@ export function ApartmentsPage() {
   const [detailTarget, setDetailTarget] = useState<ApartmentResponse | null>(null);
   const [history, setHistory] = useState<HouseholdResponse[]>([]);
 
+  const [busy, setBusy] = useState(false);
+
   const load = useCallback(async () => {
-    const data = await apartmentApi.getAll(statusFilter === "ALL" ? undefined : statusFilter);
-    setApartments(data);
+    try {
+      const data = await apartmentApi.getAll(statusFilter === "ALL" ? undefined : statusFilter);
+      setApartments(data);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải danh sách căn hộ");
+    }
   }, [statusFilter]);
 
   useEffect(() => {
@@ -91,6 +97,8 @@ export function ApartmentsPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       await apartmentApi.add({
         apartmentCode: code,
@@ -106,12 +114,15 @@ export function ApartmentsPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể thêm căn hộ");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editTarget) return;
+    if (!editTarget || busy) return;
+    setBusy(true);
     try {
       await apartmentApi.update(editTarget.apartmentId, {
         apartmentArea: Number(editArea),
@@ -122,13 +133,19 @@ export function ApartmentsPage() {
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Không thể cập nhật căn hộ");
+    } finally {
+      setBusy(false);
     }
   };
 
   const openDetail = async (apt: ApartmentResponse) => {
     setDetailTarget(apt);
-    const h = await apartmentApi.getHouseholds(apt.apartmentId);
-    setHistory(h);
+    setHistory([]);
+    try {
+      setHistory(await apartmentApi.getHouseholds(apt.apartmentId));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải lịch sử hộ của căn hộ");
+    }
   };
 
   return (
@@ -234,7 +251,13 @@ export function ApartmentsPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Mã căn hộ</Label>
-                <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="P901" required />
+                <Input
+                  maxLength={15}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="P901"
+                  required
+                />
               </div>
               <div className="space-y-2">
                 <Label>Tầng (1–30)</Label>
@@ -283,7 +306,9 @@ export function ApartmentsPage() {
               <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Thêm căn hộ</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Thêm căn hộ"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -315,7 +340,9 @@ export function ApartmentsPage() {
               <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
                 Hủy
               </Button>
-              <Button type="submit">Lưu</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu..." : "Lưu"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

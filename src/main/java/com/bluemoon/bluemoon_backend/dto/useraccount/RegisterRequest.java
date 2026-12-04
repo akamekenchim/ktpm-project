@@ -21,4 +21,9 @@ public record RegisterRequest(
     String role,
 
     Integer residentId   // null nếu là ADMIN
-) {} 
+) {
+    /** Email trắng = không có email (lưu NULL), để nhiều người không có email không vi phạm UNIQUE. */
+    public RegisterRequest {
+        email = (email == null || email.isBlank()) ? null : email;
+    }
+} 

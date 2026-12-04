@@ -16,7 +16,7 @@ public record AddPaymentRequest(
     @NotNull @Positive
     Long amount,
 
-    @NotBlank @Pattern(regexp = "CASH|BANK_TRANSFER", message = "method must be CASH or BANK_TRANSFER")
+    @NotBlank @Pattern(regexp = "CASH|BANK_TRANSFER", message = "Phương thức chỉ có thể là CASH hoặc BANK_TRANSFER")
     String method,
 
     // null -> thời điểm ghi nhận

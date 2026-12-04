@@ -1,48 +1,28 @@
-import { Car, CreditCard, Home, Users } from "lucide-react";
+import { Bell, CreditCard, Home } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { toast } from "sonner";
+import { chargeApi } from "@/api";
+import { PaymentNoticeDialog } from "@/components/shared/PaymentNoticeDialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/context/AuthContext";
-import {
-  APARTMENT_TYPE_LABEL,
-  formatArea,
-  formatDate,
-  formatVnd,
-  RESIDENT_STATUS_LABEL,
-  VEHICLE_TYPE_LABEL,
-} from "@/lib/format";
-import { chargeApi, residentApi, vehicleApi } from "@/mocks/api";
-import type { ChargeResponse, ResidentResponse, VehicleResponse } from "@/types/api";
+import { formatDate, formatPeriod, formatVnd, toIsoDate } from "@/lib/format";
+import { ApiError, type ChargeResponse } from "@/types/api";
 
 export function ResidentHomePage() {
   const { myHouseholdInfo } = useAuth();
-  const [residents, setResidents] = useState<ResidentResponse[]>([]);
-  const [vehicles, setVehicles] = useState<VehicleResponse[]>([]);
-  const [charges, setCharges] = useState<ChargeResponse[]>([]);
+  const [charges, setCharges] = useState<ChargeResponse[] | null>(null);
+  const [noticeOpen, setNoticeOpen] = useState(false);
 
   useEffect(() => {
     if (!myHouseholdInfo) return;
-    const hhId = myHouseholdInfo.household.householdId;
-    Promise.all([
-      residentApi.search(undefined, undefined, hhId),
-      vehicleApi.getAll({ householdId: hhId, status: "ACTIVE" }),
-      chargeApi.getByHousehold(hhId),
-    ]).then(([res, veh, chg]) => {
-      setResidents(res);
-      setVehicles(veh);
-      setCharges(chg);
-    });
+    chargeApi
+      .getByHousehold(myHouseholdInfo.householdId)
+      .then(setCharges)
+      .catch((err) => toast.error(err instanceof ApiError ? err.message : "Không tải được công nợ"));
   }, [myHouseholdInfo]);
 
   if (!myHouseholdInfo) {
@@ -53,116 +33,76 @@ export function ResidentHomePage() {
     );
   }
 
-  const { household, apartment } = myHouseholdInfo;
-  const totalRemaining = charges.reduce((s, c) => s + c.remaining, 0);
+  const today = toIsoDate();
+  const unpaid = (charges ?? []).filter((c) => c.remaining > 0);
+  const totalRemaining = unpaid.reduce((sum, c) => sum + c.remaining, 0);
+  const overdueCount = unpaid.filter((c) => c.dueDate && c.dueDate < today).length;
+  const dueDates = unpaid.map((c) => c.dueDate).filter((d): d is string => Boolean(d)).sort();
+  const nearestDue = dueDates[0];
+  const noticePeriod = unpaid.map((c) => c.period).sort().at(-1) ?? "";
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Căn hộ &amp; Hộ gia đình</CardTitle>
-            <Home className="text-muted-foreground size-4" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{apartment.apartmentCode}</div>
-            <p className="text-muted-foreground text-xs">
-              Hộ {household.householdCode} · {APARTMENT_TYPE_LABEL[apartment.apartmentType]} ·{" "}
-              {formatArea(apartment.apartmentArea)}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Thành viên &amp; Phương tiện</CardTitle>
-            <Users className="text-muted-foreground size-4" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{residents.length} nhân khẩu</div>
-            <p className="text-muted-foreground text-xs">
-              {vehicles.length} phương tiện đang gửi · Chuyển vào {formatDate(household.moveInDate)}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Công nợ còn phải đóng</CardTitle>
-            <CreditCard className="text-muted-foreground size-4" />
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="text-destructive text-2xl font-bold">{formatVnd(totalRemaining)}</div>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/my-charges">Xem chi tiết công nợ</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Thành viên trong hộ</CardTitle>
-            <CardDescription>Danh sách nhân khẩu thuộc hộ {household.householdCode}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Họ tên</TableHead>
-                  <TableHead>Quan hệ</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {residents.map((r) => (
-                  <TableRow key={r.residentId}>
-                    <TableCell className="font-medium">{r.fullName}</TableCell>
-                    <TableCell>{r.relationToOwner}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{RESIDENT_STATUS_LABEL[r.residentStatus]}</Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Car className="size-4" />
-              Phương tiện đang đăng ký
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {vehicles.length === 0 ? (
-              <p className="text-muted-foreground text-sm">Chưa đăng ký phương tiện nào.</p>
+    <div className="grid gap-4 md:grid-cols-2">
+      {charges && (
+        <Alert className="md:col-span-2" variant={overdueCount > 0 ? "destructive" : "default"}>
+          <Bell className="size-4" />
+          <AlertTitle>Thông báo thu tiền</AlertTitle>
+          <AlertDescription className="space-y-2">
+            {unpaid.length === 0 ? (
+              <p>Hộ của bạn đã đóng đủ mọi khoản.</p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Biển số</TableHead>
-                    <TableHead>Loại xe</TableHead>
-                    <TableHead>Hãng xe</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {vehicles.map((v) => (
-                    <TableRow key={v.vehicleId}>
-                      <TableCell className="font-mono font-medium">{v.plateNumber}</TableCell>
-                      <TableCell>{VEHICLE_TYPE_LABEL[v.vehicleType]}</TableCell>
-                      <TableCell>{v.brand || "—"}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <>
+                <p>
+                  Còn {unpaid.length} khoản chưa đóng đủ, tổng còn phải nộp{" "}
+                  <strong>{formatVnd(totalRemaining)}</strong>
+                  {nearestDue && <>; hạn gần nhất {formatDate(nearestDue)}</>}.
+                </p>
+                {overdueCount > 0 && (
+                  <p>
+                    <Badge variant="destructive">Quá hạn</Badge> {overdueCount} khoản đã quá hạn nộp.
+                  </p>
+                )}
+                <Button size="sm" variant="outline" onClick={() => setNoticeOpen(true)}>
+                  Xem thông báo {formatPeriod(noticePeriod)}
+                </Button>
+              </>
             )}
-          </CardContent>
-        </Card>
-      </div>
+          </AlertDescription>
+        </Alert>
+      )}
+      <PaymentNoticeDialog
+        open={noticeOpen}
+        onOpenChange={setNoticeOpen}
+        householdCode={myHouseholdInfo.householdCode ?? ""}
+        apartmentCode={myHouseholdInfo.apartmentCode ?? undefined}
+        period={noticePeriod}
+        charges={(charges ?? []).filter((c) => c.period === noticePeriod)}
+      />
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-sm font-medium">Căn hộ &amp; Hộ gia đình</CardTitle>
+          <Home className="text-muted-foreground size-4" />
+        </CardHeader>
+        <CardContent>
+          <div className="text-2xl font-bold">{myHouseholdInfo.apartmentCode}</div>
+          <p className="text-muted-foreground text-xs">Hộ {myHouseholdInfo.householdCode}</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-sm font-medium">Công nợ còn phải đóng</CardTitle>
+          <CreditCard className="text-muted-foreground size-4" />
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <div className="text-destructive text-2xl font-bold">
+            {charges ? formatVnd(charges.reduce((sum, c) => sum + c.remaining, 0)) : "—"}
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/my-charges">Xem chi tiết công nợ</Link>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

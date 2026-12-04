@@ -23,7 +23,7 @@ public record AddManualChargeRequest(
     LocalDate dueDate
 ){
     /** Quy tắc 1: period phải là ngày 1 của tháng (sai -> 400). */
-    @AssertTrue (message = "period must be the first day of a month")
+    @AssertTrue (message = "Kỳ thu phải là ngày đầu tiên của tháng")
     public boolean isPeriodFirstDayOfMonth(){
         return period == null || period.getDayOfMonth() == 1;
     }

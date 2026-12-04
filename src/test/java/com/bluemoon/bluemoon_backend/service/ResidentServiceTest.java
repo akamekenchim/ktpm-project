@@ -399,4 +399,89 @@ class ResidentServiceTest {
             verify(residentRepo).findByHousehold_HouseholdId(anyInt());
         }
     }
+
+    // =================================================================
+    // add: kích hoạt lại nhân khẩu đã MOVED_OUT cùng CCCD
+    // =================================================================
+    @Nested
+    class Reactivate {
+
+        Resident movedOut(Household oldHousehold) {
+            Resident r = resident(7, oldHousehold, "Nguyễn Văn A", "012345678901", "MOVED_OUT");
+            r.setPhoneNumber("0900000000");
+            return r;
+        }
+
+        void stubFind(Resident existing) {
+            when(residentRepo.existsByIdNumber("012345678901")).thenReturn(true);
+            when(residentRepo.findByIdNumber("012345678901")).thenReturn(Optional.of(existing));
+            when(residentRepo.save(any(Resident.class))).thenAnswer(inv -> inv.getArgument(0));
+        }
+
+        @Test
+        void returningToSameHousehold_reusesSameRecord() {
+            Household h = household(10, "H01", "ACTIVE");
+            Resident old = movedOut(h);
+            when(householdRepo.findById(10)).thenReturn(Optional.of(h));
+            stubFind(old);
+
+            ResidentResponse res = service.add(addRequest(10, "012345678901", null));
+
+            assertThat(res.residentId()).isEqualTo(7);
+            assertThat(old.getResidentStatus()).isEqualTo("PERMANENT");
+            assertThat(old.getHousehold()).isSameAs(h);
+        }
+
+        @Test
+        void movingToAnotherHousehold_reusesRecordAndUpdatesFromRequest() {
+            Household oldH = household(10, "H01", "MOVED_OUT");
+            Household newH = household(11, "H02", "ACTIVE");
+            Resident old = movedOut(oldH);
+            when(householdRepo.findById(11)).thenReturn(Optional.of(newH));
+            stubFind(old);
+
+            AddResidentRequest req = new AddResidentRequest(11, "Nguyễn Văn B", null, null,
+                    "012345678901", null, "Con", "TEMPORARY");
+            ResidentResponse res = service.add(req);
+
+            assertThat(res.residentId()).isEqualTo(7);
+            assertThat(old.getHousehold()).isSameAs(newH);
+            assertThat(old.getFullName()).isEqualTo("Nguyễn Văn B");
+            assertThat(old.getRelationToOwner()).isEqualTo("Con");
+            assertThat(old.getResidentStatus()).isEqualTo("TEMPORARY");
+            // Trường tùy chọn không gửi thì giữ giá trị cũ
+            assertThat(old.getDateOfBirth()).isEqualTo(DOB);
+            assertThat(old.getGender()).isEqualTo("MALE");
+            assertThat(old.getPhoneNumber()).isEqualTo("0900000000");
+        }
+
+        @Test
+        void idNumberOfPersonStillLiving_throwsBusiness() {
+            Household h = household(10, "H01", "ACTIVE");
+            Resident living = resident(7, h, "Nguyễn Văn A", "012345678901", "PERMANENT");
+            when(householdRepo.findById(11)).thenReturn(Optional.of(household(11, "H02", "ACTIVE")));
+            when(residentRepo.existsByIdNumber("012345678901")).thenReturn(true);
+            when(residentRepo.findByIdNumber("012345678901")).thenReturn(Optional.of(living));
+
+            assertThatThrownBy(() -> service.add(addRequest(11, "012345678901", null)))
+                    .isInstanceOf(BusinessException.class).hasMessage("Số CCCD đã tồn tại");
+            verify(residentRepo, never()).save(any());
+            assertThat(living.getHousehold().getHouseholdId()).isEqualTo(10);
+        }
+
+        @Test
+        void movedOutTargetHousehold_throwsBusinessAndLeavesOldRecordUntouched() {
+            Household oldH = household(10, "H01", "MOVED_OUT");
+            Household movedOutTarget = household(11, "H02", "MOVED_OUT");
+            Resident old = movedOut(oldH);
+            when(householdRepo.findById(11)).thenReturn(Optional.of(movedOutTarget));
+
+            assertThatThrownBy(() -> service.add(addRequest(11, "012345678901", null)))
+                    .isInstanceOf(BusinessException.class);
+            verify(residentRepo, never()).save(any());
+            assertThat(old.getResidentStatus()).isEqualTo("MOVED_OUT");
+            assertThat(old.getHousehold()).isSameAs(oldH);
+            assertThat(old.getFullName()).isEqualTo("Nguyễn Văn A");
+        }
+    }
 }

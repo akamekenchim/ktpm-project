@@ -150,22 +150,22 @@ public class ChargeService {
 
         Fee fee = feeService.getEntityById(req.feeId());
         if(!"MANUAL".equals(fee.getCalcMethod())){
-            throw new BusinessException("Only MANUAL fees can be entered by hand!");
+            throw new BusinessException("Chỉ khoản thu nhập tay (MANUAL) mới nhập công nợ thủ công được");
         }
         if(!"ACTIVE".equals(fee.getStatus())){
-            throw new BusinessException("This fee is not active!");
+            throw new BusinessException("Khoản thu này đã đóng");
         }
         Household h = householdRepo.findById(req.householdId()).orElseThrow(() ->
-            new NotFoundException("C-Cannot find the household with the given ID >_<")
+            new NotFoundException("Không tìm thấy hộ gia đình")
         );
         LocalDate end = period.withDayOfMonth(period.lengthOfMonth());
         boolean residing = !h.getMoveInDate().isAfter(end)
                 && (h.getMoveOutDate() == null || !h.getMoveOutDate().isBefore(period));
         if(!residing){
-            throw new BusinessException("This household was not residing during this period!");
+            throw new BusinessException("Hộ gia đình không ở trong kỳ này");
         }
         if(chargeRepo.existsByHousehold_HouseholdIdAndFee_FeeIdAndPeriod(h.getHouseholdId(), fee.getFeeId(), period)){
-            throw new BusinessException("This household already has a charge for this fee and period!");
+            throw new BusinessException("Hộ gia đình đã có công nợ cho khoản thu và kỳ này");
         }
         // Người tạo lấy từ token
         UserAccount creator = userAccountService.getEntityByUsername(username);
@@ -185,7 +185,7 @@ public class ChargeService {
     public ChargeResponse update(int chargeId, UpdateChargeRequest req){
         Charge c = getEntityById(chargeId);
         if(paymentRepo.sumPaidByCharge(chargeId) > 0){
-            throw new BusinessException("Cannot edit a charge that already has payments!");
+            throw new BusinessException("Không thể sửa công nợ đã có lần nộp tiền");
         }
         if(req.dueDate() != null){
             checkDueDate(c.getPeriod(), req.dueDate());
@@ -193,7 +193,7 @@ public class ChargeService {
         }
         if(req.amountDue() != null){
             if(req.amountDue() < 0){
-                throw new BusinessException("Amount due cannot be negative!");
+                throw new BusinessException("Số tiền phải thu không được âm");
             }
             c.setAmountDue(req.amountDue());
         }
@@ -203,7 +203,7 @@ public class ChargeService {
     @Transactional(readOnly = true)
     public List<ChargeResponse> getByHousehold(int householdId){
         if(!householdRepo.existsById(householdId)){
-            throw new NotFoundException("C-Cannot find the household with the given ID >_<");
+            throw new NotFoundException("Không tìm thấy hộ gia đình");
         }
         return toResponses(chargeRepo.findByHousehold_HouseholdIdOrderByPeriodDesc(householdId));
     }
@@ -228,7 +228,7 @@ public class ChargeService {
     /** Cho Payment. Không @Transactional: chạy trong transaction của caller. */
     public Charge getEntityById(int chargeId){
         return chargeRepo.findById(chargeId).orElseThrow(() ->
-            new NotFoundException("C-Cannot find the charge with the given ID >_<")
+            new NotFoundException("Không tìm thấy công nợ")
         );
     }
 
@@ -244,14 +244,14 @@ public class ChargeService {
      */
     private void requireFirstDay(LocalDate period){
         if(period == null || period.getDayOfMonth() != 1){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "period must be the first day of a month");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kỳ thu phải là ngày đầu tiên của tháng");
         }
     }
 
     /** Quy tắc 5: dueDate, nếu có, không trước period -> 409. */
     private void checkDueDate(LocalDate period, LocalDate dueDate){
         if(dueDate != null && dueDate.isBefore(period)){
-            throw new BusinessException("Due date cannot be before the period!");
+            throw new BusinessException("Hạn nộp không được trước kỳ thu");
         }
     }
 }

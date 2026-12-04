@@ -381,6 +381,39 @@ class AuthSecurityTest {
         }
 
         @Test
+        void disableLastAdmin_returns409() throws Exception {
+            when(userRepo.findByRoleAndEnabledTrueOrderByUserIdAsc("ADMIN")).thenReturn(List.of(admin));
+
+            as(admin, post("/api/users/1/disable")).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").isNotEmpty());
+            as(admin, get("/api/auth/me")).andExpect(status().isOk());
+        }
+
+        @Test
+        void listAccounts_adminOnly() throws Exception {
+            when(userRepo.findAllByOrderByUserIdAsc()).thenReturn(List.of(admin, resident));
+
+            as(resident, get("/api/users")).andExpect(status().isForbidden());
+            as(admin, get("/api/users")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].householdId").isEmpty())
+                    .andExpect(jsonPath("$[1].householdId").value(1))
+                    .andExpect(jsonPath("$[1].passwordHash").doesNotExist());
+        }
+
+        @Test
+        void blankEmail_isAccepted_notRejectedByValidation() throws Exception {
+            admin.setEmail("a@b.com");
+            as(admin, json(patch("/api/users/me"), "{\"email\":\"  \"}")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.email").isEmpty());
+
+            when(userRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+            as(admin, json(post("/api/users"), """
+                    {"username":"moi","password":"secret123","role":"ADMIN","email":"  "}"""))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.email").isEmpty());
+        }
+
+        @Test
         void feeCreator_comesFromToken() throws Exception {
             as(admin, json(post("/api/fees"), """
                     {"feeName":"Phí quản lý","feeCategory":"MANDATORY","calcMethod":"PER_M2","startDate":"2024-01-01"}"""))

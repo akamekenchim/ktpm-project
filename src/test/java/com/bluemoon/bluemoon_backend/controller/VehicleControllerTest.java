@@ -300,4 +300,23 @@ class VehicleControllerTest {
     void anonymous_returns401() throws Exception {
         mvc.perform(get("/api/vehicles/1")).andExpect(status().isUnauthorized());
     }
+
+    // ---------------- GET /api/vehicles ----------------
+
+    @Test
+    void search_passesOptionalParams() throws Exception {
+        when(vehicleService.search("ACTIVE", null, "59a")).thenReturn(List.of(MOTORBIKE));
+
+        mvc.perform(get("/api/vehicles").param("status", "ACTIVE").param("plate", "59a"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].plateNumber").value("59A-12345"));
+        mvc.perform(get("/api/vehicles")).andExpect(status().isOk());
+        verify(vehicleService).search(null, null, null);
+    }
+
+    @Test
+    @WithMockUser(roles = "RESIDENT")
+    void search_resident_returns403() throws Exception {
+        mvc.perform(get("/api/vehicles")).andExpect(status().isForbidden());
+    }
 }

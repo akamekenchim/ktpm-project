@@ -8,7 +8,7 @@ Ban quản trị chung cư BlueMoon dùng phần mềm này để quản lý că
 | Thành phần | Công nghệ |
 |---|---|
 | Backend | Java, Spring Boot, Spring Data JPA, Spring Security (JWT) |
-| Frontend | ReactJS, Vite (hiện dùng dữ liệu mẫu, chưa gọi backend) |
+| Frontend | ReactJS, Vite |
 | Cơ sở dữ liệu | MySQL |
 | Build | Maven |
 
@@ -102,7 +102,7 @@ npm install
 npm run dev
 ```
 
-Mở `http://localhost:5173`. Giao diện đang dùng dữ liệu mẫu nên đăng nhập bằng tài khoản thử trong `frontend/README.md`, không phải tài khoản ADMIN ở trên.
+Giữ backend (bước 4) đang chạy, mở `http://localhost:5173` và đăng nhập bằng tài khoản ADMIN ở bước 3. Cổng 5173 phải trống, vì backend chỉ cho phép giao diện gọi từ cổng này.
 
 ### Chạy test
 

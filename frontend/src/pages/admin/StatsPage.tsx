@@ -21,12 +21,13 @@ import {
   FEE_CATEGORY_LABEL,
   formatDateTime,
   formatPeriod,
+  currentPeriod,
   formatVnd,
   monthInputToPeriod,
   PAYMENT_METHOD_LABEL,
   periodToMonthInput,
 } from "@/lib/format";
-import { statsApi } from "@/mocks/api";
+import { statsApi } from "@/api";
 import {
   ApiError,
   type CollectedBetweenResponse,
@@ -36,29 +37,35 @@ import {
 } from "@/types/api";
 
 export function StatsPage() {
-  const [period, setPeriod] = useState("2026-11-01");
+  const [period, setPeriod] = useState(() => currentPeriod());
   const [onlyVoluntary, setOnlyVoluntary] = useState(false);
   const [periodStat, setPeriodStat] = useState<PeriodStatsResponse | null>(null);
   const [feeStats, setFeeStats] = useState<FeeStatsResponse[]>([]);
   const [matrix, setMatrix] = useState<ContributionMatrixResponse | null>(null);
 
-  const [fromDate, setFromDate] = useState("2026-11-01T00:00");
-  const [toDate, setToDate] = useState("2026-12-01T00:00");
+  const [fromDate, setFromDate] = useState(() => `${currentPeriod(0)}T00:00`);
+  const [toDate, setToDate] = useState(() => `${currentPeriod(1)}T00:00`);
   const [collected, setCollected] = useState<CollectedBetweenResponse | null>(null);
 
-  const loadPeriodData = useCallback(async () => {
-    try {
-      const [p, f, m] = await Promise.all([
-        statsApi.period(period),
-        statsApi.fees(period),
-        statsApi.contributions(period, onlyVoluntary),
-      ]);
-      setPeriodStat(p);
-      setFeeStats(f);
-      setMatrix(m);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Không tải được thống kê");
-    }
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      statsApi.period(period),
+      statsApi.fees(period),
+      statsApi.contributions(period, onlyVoluntary),
+    ])
+      .then(([p, f, m]) => {
+        if (cancelled) return;
+        setPeriodStat(p);
+        setFeeStats(f);
+        setMatrix(m);
+      })
+      .catch((err) => {
+        if (!cancelled) toast.error(err instanceof ApiError ? err.message : "Không tải được thống kê");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [period, onlyVoluntary]);
 
   const loadCollected = useCallback(async () => {
@@ -69,10 +76,6 @@ export function StatsPage() {
       toast.error(err instanceof ApiError ? err.message : "Khoảng thời gian không hợp lệ");
     }
   }, [fromDate, toDate]);
-
-  useEffect(() => {
-    loadPeriodData();
-  }, [loadPeriodData]);
 
   useEffect(() => {
     loadCollected();
