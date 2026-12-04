@@ -1,6 +1,6 @@
-------------------
+-- ------------------
 -- FOREIGN KEYS --
-------------------
+-- ------------------
 
 alter table household
 add constraint fk_household_apartment FOREIGN KEY (apartment_id) REFERENCES apartment(apartment_id);

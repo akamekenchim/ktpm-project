@@ -1,5 +1,28 @@
-{"properties": [{
-  "name": "app.cors.allowed-origins",
-  "type": "java.lang.String",
-  "description": "A description for 'app.cors.allowed-origins'"
-}]}
+{"properties": [
+  {
+    "name": "app.cors.allowed-origins",
+    "type": "java.lang.String",
+    "description": "Origin của frontend được phép gọi API, cách nhau bằng dấu phẩy."
+  },
+  {
+    "name": "app.jwt.secret",
+    "type": "java.lang.String",
+    "description": "Khóa ký token: Base64 của tối thiểu 32 byte. Để trống thì sinh ngẫu nhiên mỗi lần khởi động."
+  },
+  {
+    "name": "app.jwt.ttl",
+    "type": "java.time.Duration",
+    "description": "Thời hạn của token, ví dụ 8h.",
+    "defaultValue": "8h"
+  },
+  {
+    "name": "app.bootstrap-admin.username",
+    "type": "java.lang.String",
+    "description": "Tên đăng nhập của ADMIN đầu tiên, chỉ tạo khi DB chưa có ADMIN nào."
+  },
+  {
+    "name": "app.bootstrap-admin.password",
+    "type": "java.lang.String",
+    "description": "Mật khẩu của ADMIN đầu tiên. Xóa khỏi cấu hình sau lần khởi động đầu."
+  }
+]}

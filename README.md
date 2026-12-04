@@ -7,72 +7,111 @@ Ban quản trị chung cư BlueMoon dùng phần mềm này để quản lý că
 
 | Thành phần | Công nghệ |
 |---|---|
-| Backend | Java, Spring Boot, Spring Data JPA |
-| Frontend | ReactJS (dự kiến) |
+| Backend | Java, Spring Boot, Spring Data JPA, Spring Security (JWT) |
+| Frontend | ReactJS, Vite (hiện dùng dữ liệu mẫu, chưa gọi backend) |
 | Cơ sở dữ liệu | MySQL |
 | Build | Maven |
 
 ## Cấu trúc thư mục
 
 ```
-ktpm_project/
-├── bluemoon-backend/
-│   ├── src/main/java/.../entity/        # Entity ánh xạ bảng
-│   ├── src/main/java/.../repository/    # Spring Data JPA repository
-│   ├── src/main/resources/
-│   │   ├── database_setup/              # Script SQL tạo CSDL (chạy theo thứ tự)
-│   │   ├── application.properties       # KHÔNG push (xem bên dưới)
-│   │   └── application.properties.example
-│   └── src/test/java/.../repository/    # Test repository (@DataJpaTest)
-├── .gitignore
-└── README.md
+ktpm-project/
+├── src/main/java/.../                   # Code backend
+├── src/main/resources/
+│   ├── database_setup/                  # Script SQL tạo CSDL (chạy theo thứ tự)
+│   ├── application.properties           # Cấu hình máy bạn, KHÔNG push
+│   └── application.properties.example   # File mẫu để copy
+├── src/test/                            # Test
+├── scripts/curl/                        # Script thử API
+├── frontend/                            # Giao diện React
+└── docs/progress.md                     # Tiến độ, ghi chú cho frontend
 ```
 
 ## Cài đặt và chạy
 
+Làm lần lượt bước 1 đến 5 ở lần đầu pull code. Các lệnh chạy ở thư mục gốc của repo.
+
 ### 1. Yêu cầu
 
-- JDK (phiên bản khớp với `pom.xml`)
-- Maven (hoặc dùng `mvnw` đi kèm)
-- MySQL Server
+- JDK 25
+- MySQL Server 8 trở lên
+- Node.js (chỉ cần khi chạy giao diện)
+
+Không cần cài Maven, dùng `mvnw` có sẵn.
 
 ### 2. Tạo cơ sở dữ liệu
 
-Tạo database `project_ktpm`, rồi chạy các script trong `src/main/resources/database_setup/` **theo đúng thứ tự**:
+> ⚠️ `01_schema.sql` **xóa toàn bộ bảng cũ**. Nếu máy bạn đã có dữ liệu thì không chạy lại bước này.
 
-1. `01_schema.sql` – tạo bảng (có `drop table` nên sẽ xóa dữ liệu cũ)
-2. `02_constraints_primary_key.sql` – khóa chính, auto increment
-3. `03_constraints_foreign_key.sql` – khóa ngoại
-4. `04_constraints.sql` – UNIQUE, NOT NULL, CHECK
-5. `05_trigger.sql` – trigger
+Mở MySQL bằng `mysql -u root -p --default-character-set=utf8mb4`, rồi chạy:
 
-### 3. Cấu hình kết nối
-
-File `application.properties` chứa mật khẩu DB nên **không được đưa lên Git**. Thay vào đó:
-
-```bash
-cp bluemoon-backend/src/main/resources/application.properties.example \
-   bluemoon-backend/src/main/resources/application.properties
+```sql
+create database if not exists project_ktpm;
+use project_ktpm;
+source src/main/resources/database_setup/01_schema.sql
+source src/main/resources/database_setup/02_constraints_primary_key.sql
+source src/main/resources/database_setup/03_constraints_foreign_key.sql
+source src/main/resources/database_setup/04_constraints.sql
+source src/main/resources/database_setup/05_trigger.sql
 ```
 
-Sau đó mở file vừa tạo, điền `spring.datasource.username` và `spring.datasource.password` của máy bạn.
-Giữ `spring.jpa.hibernate.ddl-auto=none` vì schema do các file SQL quản lý.
+Dùng MySQL Workbench thì tạo database `project_ktpm`, chọn làm schema mặc định, rồi mở và chạy từng file **theo đúng thứ tự trên**.
 
-### 4. Chạy ứng dụng
+### 3. Tạo file cấu hình
 
-```bash
-cd bluemoon-backend
-mvn spring-boot:run
-```
-
-### 5. Chạy test
+`application.properties` chứa mật khẩu nên **không được đưa lên Git**. Copy từ file mẫu:
 
 ```bash
-mvn test                                    # toàn bộ
-mvn test -Dtest=ApartmentRepositoryTest     # một lớp test
+cp src/main/resources/application.properties.example src/main/resources/application.properties
 ```
 
-Test repository chạy trên **MySQL thật** (`@AutoConfigureTestDatabase(replace = NONE)`), mỗi test được rollback sau khi chạy. Dữ liệu seed dùng tiền tố `TST-` để không lẫn với dữ liệu thật.
+Mở file vừa tạo và điền:
+
+| Dòng | Điền gì |
+|---|---|
+| `spring.datasource.username`, `spring.datasource.password` | Tài khoản MySQL của máy bạn |
+| `app.jwt.secret` | Kết quả của lệnh `openssl rand -base64 32` (chạy trong Git Bash). Để trống vẫn chạy được, nhưng phải đăng nhập lại sau mỗi lần khởi động |
+| `app.bootstrap-admin.username`, `app.bootstrap-admin.password` | Tài khoản ADMIN đầu tiên, tự đặt. Mật khẩu từ 7 đến 72 ký tự |
+
+Tài khoản `bootstrap-admin` chỉ được tạo khi database chưa có ADMIN nào.
+
+### 4. Chạy backend
+
+```bash
+./mvnw spring-boot:run        # Git Bash
+.\mvnw.cmd spring-boot:run    # PowerShell
+sh mvnw spring-boot:run       # macOS / Linux
+```
+
+Backend chạy ở `http://localhost:8080`. Lần đầu, log sẽ báo `Đã tạo tài khoản ADMIN đầu tiên`.
+Sau đó **để trống lại** hai dòng `app.bootstrap-admin.*`.
+
+Thử đăng nhập (Git Bash), thành công thì nhận được `token`:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"mat-khau-cua-ban"}'
+```
+
+Các API khác cần gửi kèm header `Authorization: Bearer <token>`. Tài khoản khác do ADMIN tạo qua `POST /api/users`.
+
+### 5. Chạy giao diện
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Mở `http://localhost:5173`. Giao diện đang dùng dữ liệu mẫu nên đăng nhập bằng tài khoản thử trong `frontend/README.md`, không phải tài khoản ADMIN ở trên.
+
+### Chạy test
+
+```bash
+./mvnw test                              # toàn bộ
+./mvnw test -Dtest=ChargeServiceTest     # một lớp test
+```
+
+Cần làm xong bước 2 và 3 trước, vì một số test chạy trên **MySQL thật**. Dữ liệu test được rollback sau khi chạy.
 
 ## Nghiệp vụ chính
 

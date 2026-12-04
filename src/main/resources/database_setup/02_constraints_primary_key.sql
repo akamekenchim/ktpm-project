@@ -1,6 +1,6 @@
-------------------------------------
+-- ------------------------------------
 -- PRIMARY KEYS + AUTO INCREMENTS --
-------------------------------------
+-- ------------------------------------
 -- PK for apartment table
 alter table apartment
 add constraint pk_apartment_id PRIMARY KEY(apartment_id);

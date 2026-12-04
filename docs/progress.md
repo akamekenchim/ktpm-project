@@ -24,6 +24,7 @@
 - `GlobalExceptionHandler`: lỗi phân quyền/xác thực trả 403/401 thay vì 500.
 - `config/SecurityConfig`, `config/AuthConfig`: kiểm tra tài khoản theo DB; bỏ qua token cũ khi gọi login.
 - `application.properties.example`: thêm `app.jwt.*`, `app.bootstrap-admin.*`.
+- `02_constraints_primary_key.sql`, `03_constraints_foreign_key.sql`: sửa dòng chú thích `------` thành `-- ------`, vì MySQL báo lỗi cú pháp 1064. Không đổi câu lệnh SQL nào.
 
 ## Ghi chú cho frontend
 - Frontend đang dùng dữ liệu mock (`frontend/src/mocks/api.ts`), chưa gọi backend.

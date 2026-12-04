@@ -18,7 +18,7 @@ spring.datasource.password=YOUR_DB_PASSWORD
 # Schema được tạo bằng các file SQL trong resources/database_setup,
 # nên Hibernate KHÔNG được tự tạo/sửa bảng (create/update có thể phá schema và CHECK).
 spring.jpa.hibernate.ddl-auto=none
-spring.jpa.show-sql=true
+spring.jpa.show-sql=false
 spring.jpa.properties.hibernate.format_sql=true
 app.cors.allowed-origins=http://localhost:5173
 spring.jpa.open-in-view=false
