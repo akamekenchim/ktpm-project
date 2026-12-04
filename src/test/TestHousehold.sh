@@ -8,14 +8,19 @@ BASE=${BASE:-http://localhost:8080}
 S=$(date +%s | tail -c 6 | tr -d '\n')   # 5 chữ số cuối của timestamp
 PASS=0; FAIL=0
 
+# Mọi API cần token ADMIN. Truyền tài khoản qua biến môi trường:
+#   ADMIN_USER=... ADMIN_PASS=... bash <script>
+TOKEN=$(curl -s -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json'         -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}"         | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+[ -z "$TOKEN" ] && { echo "Đăng nhập thất bại, kiểm tra ADMIN_USER/ADMIN_PASS."; exit 1; }
+
 # Gửi request, lưu mã HTTP vào CODE và nội dung vào BODY
 req() {
   local method=$1 path=$2 data=$3 resp
   if [ -n "$data" ]; then
     resp=$(curl -s -w '\n%{http_code}' -X "$method" "$BASE$path" \
-           -H 'Content-Type: application/json' -d "$data")
+           -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$data")
   else
-    resp=$(curl -s -w '\n%{http_code}' -X "$method" "$BASE$path")
+    resp=$(curl -s -w '\n%{http_code}' -X "$method" "$BASE$path" -H "Authorization: Bearer $TOKEN")
   fi
   CODE=$(echo "$resp" | tail -n1)
   BODY=$(echo "$resp" | sed '$d')

@@ -22,11 +22,13 @@ public class HouseholdService{
     private final HouseholdRepository householdRepo;
     private final ApartmentService apartmentService;
     private final ResidentService residentService;
+    private final VehicleService vehicleService;
 
-    public HouseholdService(HouseholdRepository h, ApartmentService a, ResidentService r){
+    public HouseholdService(HouseholdRepository h, ApartmentService a, ResidentService r, VehicleService v){
         this.householdRepo = h;
         this.apartmentService = a;
         this.residentService = r;
+        this.vehicleService = v;
     }
 
     @Transactional 
@@ -98,8 +100,9 @@ public class HouseholdService{
         h.setMoveOutDate(req.moveOutDate());
         h.setHouseholdStatus("MOVED_OUT");
         apartmentService.markVacant(h.getApartment());
-        // Hộ chuyển đi: toàn bộ nhân khẩu của hộ thành MOVED_OUT (xe do luồng Vehicle xử lý)
+        // Hộ chuyển đi: toàn bộ nhân khẩu của hộ thành MOVED_OUT, mọi xe bị hủy gửi
         residentService.markMovedOutByHousehold(householdId);
+        vehicleService.cancelByHousehold(householdId);
 
         return HouseholdResponse.from(h);
     }

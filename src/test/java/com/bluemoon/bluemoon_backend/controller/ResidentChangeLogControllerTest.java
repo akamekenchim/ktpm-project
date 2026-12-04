@@ -1,5 +1,6 @@
 package com.bluemoon.bluemoon_backend.controller;
 
+import com.bluemoon.bluemoon_backend.config.SecurityConfig;
 import com.bluemoon.bluemoon_backend.dto.residentchangelog.AddChangeLogRequest;
 import com.bluemoon.bluemoon_backend.dto.residentchangelog.ChangeLogResponse;
 import com.bluemoon.bluemoon_backend.dto.residentchangelog.EndChangeLogRequest;
@@ -9,7 +10,9 @@ import com.bluemoon.bluemoon_backend.service.ResidentChangeLogService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,6 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * của MockHttpServletResponse.
  */
 @WebMvcTest(ResidentChangeLogController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(roles = "ADMIN")
 class ResidentChangeLogControllerTest {
 
     @Autowired MockMvc mvc;

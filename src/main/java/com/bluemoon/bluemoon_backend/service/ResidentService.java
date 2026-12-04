@@ -122,6 +122,12 @@ public class ResidentService {
         return list.stream().map(ResidentResponse::from).toList();
     }
 
+    @Transactional(readOnly = true)
+    public long countByStatus(String status){
+        validateStatus(status);
+        return residentRepo.countByResidentStatus(status);
+    }
+
     // =================================================================
     // Sửa thông tin cá nhân
     // =================================================================

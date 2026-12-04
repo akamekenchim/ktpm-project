@@ -5,7 +5,7 @@ public record RegisterRequest(
     @NotBlank @Size (max = 30)
     String username,
 
-    @NotBlank @Size (min = 7, max = 72)
+    @NotBlank @Size (min = 7, max = 72) @MaxUtf8Bytes (72)
     String password,
 
     @Size(max = 50) 

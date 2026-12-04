@@ -8,6 +8,7 @@ import com.bluemoon.bluemoon_backend.service.UserAccountService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -32,14 +33,25 @@ public class UserAccountController {
         return ResponseEntity.ok(found);
     }
 
-    @PutMapping("/{id}/password")
-    public ResponseEntity<Void> changePasswordById(@PathVariable int id, @Valid @RequestBody ChangePasswordRequest req){
-        service.changePassword(id, req);
+    @PostMapping("/{id}/disable")
+    public ResponseEntity<UserAccountResponse> disable(@PathVariable int id) {
+        return ResponseEntity.ok(service.setEnabled(id, false));
+    }
+
+    @PostMapping("/{id}/enable")
+    public ResponseEntity<UserAccountResponse> enable(@PathVariable int id) {
+        return ResponseEntity.ok(service.setEnabled(id, true));
+    }
+
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changeMyPassword(@Valid @RequestBody ChangePasswordRequest req, Authentication auth){
+        service.changePassword(auth.getName(), req);
         return ResponseEntity.noContent().build();
     }
-    @PatchMapping("/{id}")
-    public ResponseEntity<UserAccountResponse> updateInformationById(@PathVariable int id, @Valid @RequestBody UpdateAccountRequest req){
-        UserAccountResponse edited = service.updateAccount(id, req);
+
+    @PatchMapping("/me")
+    public ResponseEntity<UserAccountResponse> updateMyInformation(@Valid @RequestBody UpdateAccountRequest req, Authentication auth){
+        UserAccountResponse edited = service.updateAccount(auth.getName(), req);
         return ResponseEntity.ok(edited);
     }
 }

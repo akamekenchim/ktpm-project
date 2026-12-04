@@ -83,11 +83,43 @@ public class UserAccountService {
         return UserAccountResponse.from(result);
     }
 
-    @Transactional 
-    public void changePassword(int userId, ChangePasswordRequest req){
+    /** Tài khoản của người đang đăng nhập (username lấy từ token). */
+    @Transactional(readOnly = true)
+    public UserAccountResponse getByUsername(String username) {
+        return UserAccountResponse.from(getEntityByUsername(username));
+    }
+
+    /** Cho service khác gán created_by/collected_by. Không @Transactional: chạy trong transaction của caller. */
+    public UserAccount getEntityByUsername(String username) {
+        return userRepo.findByUsername(username).orElseThrow(() ->
+            new NotFoundException("C-Cannot find the account with the specified username TwT")
+        );
+    }
+
+    /** Khóa/mở tài khoản. Gọi lại khi đã ở đúng trạng thái thì không đổi gì. */
+    @Transactional
+    public UserAccountResponse setEnabled(int userId, boolean enabled) {
         UserAccount u = userRepo.findById(userId).orElseThrow(
             () -> new NotFoundException("C-Cannot find the account with the specified ID TwT")
         );
+        u.setEnabled(enabled);
+        return UserAccountResponse.from(u);
+    }
+
+    /** Tạo ADMIN đầu tiên; trả false (không làm gì) nếu DB đã có ADMIN. */
+    @Transactional
+    public boolean createBootstrapAdminIfNone(String username, String password) {
+        if (!userRepo.findByRole("ADMIN").isEmpty()) {
+            return false;
+        }
+        register(new RegisterRequest(username, password, null, null, null, "ADMIN", null));
+        return true;
+    }
+
+    /** Chỉ đổi mật khẩu của chính mình: username lấy từ token. */
+    @Transactional 
+    public void changePassword(String username, ChangePasswordRequest req){
+        UserAccount u = getEntityByUsername(username);
         boolean isMatch = encoder.matches(req.oldPassword(), u.getPasswordHash());
         if(!isMatch){
             throw new BusinessException("The passwords don't match!");
@@ -100,11 +132,10 @@ public class UserAccountService {
         u.setPasswordHash(encodedNewPassword);
     }
 
+    /** Chỉ sửa thông tin của chính mình: username lấy từ token. */
     @Transactional
-    public UserAccountResponse updateAccount(int userId, UpdateAccountRequest req) {
-        UserAccount u = userRepo.findById(userId).orElseThrow(
-            () -> new NotFoundException("C-Cannot find the account with the specified ID TwT")
-        );
+    public UserAccountResponse updateAccount(String username, UpdateAccountRequest req) {
+        UserAccount u = getEntityByUsername(username);
 
         if (req.fullName() != null) {
             u.setFullName(req.fullName());

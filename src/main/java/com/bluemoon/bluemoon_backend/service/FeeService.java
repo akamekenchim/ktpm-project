@@ -14,20 +14,20 @@ import com.bluemoon.bluemoon_backend.entity.UserAccount;
 import com.bluemoon.bluemoon_backend.exception.BusinessException;
 import com.bluemoon.bluemoon_backend.exception.NotFoundException;
 import com.bluemoon.bluemoon_backend.repository.FeeRepository;
-import com.bluemoon.bluemoon_backend.repository.UserAccountRepository;
 
 @Service
 public class FeeService {
     private final FeeRepository feeRepo;
-    private final UserAccountRepository userRepo;
+    private final UserAccountService userAccountService;
 
-    public FeeService(FeeRepository feeRepo, UserAccountRepository userRepo) {
+    public FeeService(FeeRepository feeRepo, UserAccountService userAccountService) {
         this.feeRepo = feeRepo;
-        this.userRepo = userRepo;
+        this.userAccountService = userAccountService;
     }
 
+    /** username: người đang đăng nhập (từ token) -> created_by. */
     @Transactional
-    public FeeResponse add(AddFeeRequest req) {
+    public FeeResponse add(AddFeeRequest req, String username) {
         String feeName = req.feeName().trim();
         if (feeRepo.existsByFeeNameIgnoreCase(feeName)) {
             throw new BusinessException("Tên khoản thu đã tồn tại");
@@ -35,8 +35,7 @@ public class FeeService {
         validateCategoryAndMethod(req.feeCategory(), req.calcMethod());
         validateEndDate(req.startDate(), req.endDate());
 
-        UserAccount creator = userRepo.findById(req.createdBy()).orElseThrow(() ->
-                new NotFoundException("Không tìm thấy tài khoản tạo khoản thu"));
+        UserAccount creator = userAccountService.getEntityByUsername(username);
         Fee fee = new Fee();
         fee.setFeeName(feeName);
         fee.setFeeCategory(req.feeCategory());
@@ -94,9 +93,9 @@ public class FeeService {
                 .stream().map(FeeResponse::from).toList();
     }
 
-    @Transactional(readOnly = true)
-    public List<FeeResponse> findActiveBetween(LocalDate start, LocalDate end) {
-        return feeRepo.findActiveBetween(start, end).stream().map(FeeResponse::from).toList();
+    /** Cho Charge: trả entity để gắn vào charge, chạy trong transaction của caller. */
+    public List<Fee> findActiveBetween(LocalDate start, LocalDate end) {
+        return feeRepo.findActiveBetween(start, end);
     }
 
     Fee getEntityById(int feeId) {

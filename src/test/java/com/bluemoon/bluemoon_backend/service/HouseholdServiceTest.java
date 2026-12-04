@@ -42,6 +42,7 @@ class HouseholdServiceTest {
     @Mock HouseholdRepository householdRepo;
     @Mock ApartmentService apartmentService;
     @Mock ResidentService residentService;
+    @Mock VehicleService vehicleService;
     @InjectMocks HouseholdService service;
 
     static final LocalDate JAN_1 = LocalDate.of(2024, 1, 1);
@@ -270,6 +271,7 @@ class HouseholdServiceTest {
             verify(apartmentService).markVacant(apt);
             // Hộ chuyển đi thì toàn bộ nhân khẩu của hộ cũng phải chuyển đi theo
             verify(residentService).markMovedOutByHousehold(1);
+            verify(vehicleService).cancelByHousehold(1);
         }
 
         @Test

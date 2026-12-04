@@ -1,5 +1,6 @@
 package com.bluemoon.bluemoon_backend.controller;
 
+import com.bluemoon.bluemoon_backend.config.SecurityConfig;
 import com.bluemoon.bluemoon_backend.dto.household.AddHouseholdRequest;
 import com.bluemoon.bluemoon_backend.dto.household.HouseholdResponse;
 import com.bluemoon.bluemoon_backend.dto.household.MoveOutRequest;
@@ -13,7 +14,9 @@ import com.bluemoon.bluemoon_backend.service.ResidentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -36,6 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Service là mock, nên test này không cần DB và không kiểm tra logic nghiệp vụ.
  */
 @WebMvcTest({HouseholdController.class, ApartmentController.class})
+@Import(SecurityConfig.class)
+@WithMockUser(roles = "ADMIN")
 class HouseholdControllerTest {
 
     @Autowired MockMvc mvc;

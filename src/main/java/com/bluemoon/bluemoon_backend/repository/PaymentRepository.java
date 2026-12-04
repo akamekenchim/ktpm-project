@@ -46,6 +46,14 @@ public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     long sumPaidBetween(@Param("from") LocalDateTime from,
                         @Param("to") LocalDateTime to);
 
+    // Thống kê: tổng đã nộp cho các charge của một kỳ (theo kỳ của charge, không theo ngày nộp)
+    @Query("""
+            SELECT COALESCE(SUM(p.amount), 0L)
+            FROM Payment p
+            WHERE p.charge.period = :period
+            """)
+    long sumPaidByPeriod(@Param("period") LocalDate period);
+
     // Thống kê: tổng đã thu của một khoản thu (mọi kỳ)
     @Query("""
             SELECT COALESCE(SUM(p.amount), 0L)

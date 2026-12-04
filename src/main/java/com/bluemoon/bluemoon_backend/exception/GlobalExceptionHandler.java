@@ -1,5 +1,8 @@
 package com.bluemoon.bluemoon_backend.exception;
 
+import com.bluemoon.bluemoon_backend.config.SecurityConfig;
+import com.bluemoon.bluemoon_backend.service.AuthService;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -9,6 +12,10 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -156,10 +163,30 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại sau", null);
     }
 
+    // ---------------- Đăng nhập / phân quyền ----------------
+    // Lỗi ném trong controller/service. Lỗi ở tầng filter (thiếu token...) do SecurityConfig trả về.
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
+        return build(HttpStatus.FORBIDDEN, SecurityConfig.MSG_FORBIDDEN, null);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException e) {
+        String message = (e instanceof BadCredentialsException)
+                ? AuthService.LOGIN_FAILED : SecurityConfig.MSG_UNAUTHORIZED;
+        return build(HttpStatus.UNAUTHORIZED, message, null);
+    }
+
+    // Không xác thực được vì lỗi hệ thống (mất DB...), không phải vì sai mật khẩu
+    @ExceptionHandler(AuthenticationServiceException.class)
+    public ResponseEntity<ErrorResponse> handleAuthenticationService(AuthenticationServiceException e) {
+        log.error("Lỗi hệ thống khi xác thực", e);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại sau", null);
+    }
+
     // ---------------- Dự phòng ----------------
 
-    // LƯU Ý khi thêm Spring Security: AccessDeniedException / AuthenticationException ném từ
-    // @PreAuthorize cũng rơi vào đây và bị biến thành 500. Lúc đó cần thêm handler riêng cho chúng.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleOther(Exception e) {
         // Lỗi do chính Spring MVC ném (404 sai đường dẫn, 405 sai method, thiếu tham số...)

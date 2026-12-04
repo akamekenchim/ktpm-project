@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,8 +36,8 @@ public class FeeController {
     }
 
     @PostMapping
-    public ResponseEntity<FeeResponse> add(@Valid @RequestBody AddFeeRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(feeService.add(req));
+    public ResponseEntity<FeeResponse> add(@Valid @RequestBody AddFeeRequest req, Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(feeService.add(req, auth.getName()));
     }
 
     @GetMapping("/{id}")

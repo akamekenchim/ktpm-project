@@ -22,6 +22,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Integer>{
     List<Resident> findByFullNameContainingIgnoreCase(String fullName);
     Optional<Resident> findByIdNumber(String idNumber);
     boolean existsByIdNumber(String idNumber);
+    long countByResidentStatus(String residentStatus);
 
     //long countByHousehold_HouseholdIdAndResidentStatus(int householdId, String residentStatus);
 

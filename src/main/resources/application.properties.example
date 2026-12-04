@@ -22,5 +22,14 @@ spring.jpa.show-sql=true
 spring.jpa.properties.hibernate.format_sql=true
 app.cors.allowed-origins=http://localhost:5173
 spring.jpa.open-in-view=false
+# --- Đăng nhập (JWT) ---
+# Khóa ký token: Base64 của tối thiểu 32 byte ngẫu nhiên, tạo bằng:  openssl rand -base64 32
+# Để trống: khóa sinh ngẫu nhiên mỗi lần khởi động, mọi người phải đăng nhập lại sau khi restart.
+app.jwt.secret=
+app.jwt.ttl=8h
+# Tài khoản ADMIN đầu tiên, chỉ tạo khi DB chưa có ADMIN nào (mật khẩu tối thiểu 7 ký tự).
+# Điền cả hai, khởi động một lần, đổi mật khẩu rồi để trống lại.
+app.bootstrap-admin.username=
+app.bootstrap-admin.password=
 # --- Server ---
 server.port=8080
