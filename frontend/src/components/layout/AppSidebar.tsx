@@ -93,17 +93,12 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b px-3 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg font-bold">
-            BM
-          </div>
-          <div className="flex flex-col overflow-hidden group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-sm font-semibold">BlueMoon</span>
-            <span className="text-muted-foreground truncate text-xs">
-              {user?.role === "ADMIN" ? "Ban quản trị" : "Cổng cư dân"}
-            </span>
-          </div>
+      <SidebarHeader className="h-14 justify-center border-b px-3">
+        <div className="flex flex-col overflow-hidden group-data-[collapsible=icon]:hidden">
+          <span className="truncate text-sm font-semibold">BlueMoon</span>
+          <span className="text-muted-foreground truncate text-xs">
+            {user?.role === "ADMIN" ? "Ban quản trị" : "Cổng cư dân"}
+          </span>
         </div>
       </SidebarHeader>
 
