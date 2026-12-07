@@ -15,15 +15,18 @@ Ban quản trị chung cư BlueMoon dùng phần mềm này để quản lý că
 ## Cấu trúc thư mục
 
 ```
-ktpm_project/
-├── bluemoon-backend/
-│   ├── src/main/java/.../entity/        # Entity ánh xạ bảng
-│   ├── src/main/java/.../repository/    # Spring Data JPA repository
+ktpm-project/
+├── backend/                             # Code backend (Spring Boot + Maven)
+│   ├── src/main/java/.../               # Source code Java
 │   ├── src/main/resources/
 │   │   ├── database_setup/              # Script SQL tạo CSDL (chạy theo thứ tự)
 │   │   ├── application.properties       # KHÔNG push (xem bên dưới)
 │   │   └── application.properties.example
-│   └── src/test/java/.../repository/    # Test repository (@DataJpaTest)
+│   ├── src/test/                        # Test
+│   └── mvnw, mvnw.cmd, pom.xml          # Maven wrapper & cấu hình build
+├── frontend/                            # Giao diện React
+├── scripts/curl/                        # Script thử API
+├── docs/                                # Tài liệu & tiến độ
 ├── .gitignore
 └── README.md
 ```
@@ -38,7 +41,7 @@ ktpm_project/
 
 ### 2. Tạo cơ sở dữ liệu
 
-Tạo database `project_ktpm`, rồi chạy các script trong `src/main/resources/database_setup/` **theo đúng thứ tự**:
+Tạo database `project_ktpm`, rồi chạy các script trong `backend/src/main/resources/database_setup/` **theo đúng thứ tự**:
 
 1. `01_schema.sql` – tạo bảng (có `drop table` nên sẽ xóa dữ liệu cũ)
 2. `02_constraints_primary_key.sql` – khóa chính, auto increment
