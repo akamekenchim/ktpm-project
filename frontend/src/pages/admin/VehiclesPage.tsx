@@ -39,7 +39,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDate, VEHICLE_TYPE_LABEL } from "@/lib/format";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { householdApi, vehicleApi } from "@/api";
 import { ApiError, type HouseholdResponse, type VehicleResponse, type VehicleType } from "@/types/api";
 
@@ -63,7 +62,11 @@ export function VehiclesPage() {
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const load = () => setReloadKey((k) => k + 1);
-  const debouncedPlate = useDebouncedValue(plateSearch);
+  const [debouncedPlate, setDebouncedPlate] = useState(plateSearch);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedPlate(plateSearch), 300);
+    return () => window.clearTimeout(id);
+  }, [plateSearch]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,17 +96,13 @@ export function VehiclesPage() {
     if (busy) return;
     setBusy(true);
     try {
-      const res = await vehicleApi.add({
+      const vehicle = await vehicleApi.add({
         householdId: Number(hhId),
         plateNumber: plate,
         vehicleType: vType,
         brand: brand || null,
       });
-      toast.success(
-        res.reactivated
-          ? `Đã kích hoạt lại biển số ${res.vehicle.plateNumber}`
-          : `Đã đăng ký xe ${res.vehicle.plateNumber}`
-      );
+      toast.success(`Đã đăng ký xe ${vehicle.plateNumber}`);
       setAddOpen(false);
       setPlate("");
       setBrand("");

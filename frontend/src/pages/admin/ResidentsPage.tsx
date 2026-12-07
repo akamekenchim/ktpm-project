@@ -42,7 +42,6 @@ import {
   RESIDENT_STATUS_LABEL,
   toIsoDate,
 } from "@/lib/format";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { changeLogApi, householdApi, residentApi } from "@/api";
 import {
   ApiError,
@@ -84,7 +83,11 @@ export function ResidentsPage() {
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const load = () => setReloadKey((k) => k + 1);
-  const debouncedSearch = useDebouncedValue(search);
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(id);
+  }, [search]);
   const [yesterday] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 1);
@@ -150,7 +153,7 @@ export function ResidentsPage() {
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTarget || busy) return;
-    // Backend không cho xóa trắng CCCD / SĐT đã nhập, nên chặn ở đây thay vì báo thành công giả.
+
     if ((editTarget.idNumber && !idNumber.trim()) || (editTarget.phoneNumber && !phone.trim())) {
       toast.error("Không thể xóa trắng CCCD hoặc số điện thoại đã nhập; hãy nhập giá trị mới");
       return;
@@ -184,7 +187,7 @@ export function ResidentsPage() {
         residentId: logTarget.residentId,
         changeType,
         fromDate,
-        // Luôn null: nhập sẵn ngày kết thúc thì bản ghi tạm vắng/tạm trú không thể "Kết thúc" nữa
+
         toDate: null,
         note: logNote || null,
       });
@@ -339,7 +342,6 @@ export function ResidentsPage() {
         </CardContent>
       </Card>
 
-      {/* Dialog Thêm */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -449,7 +451,6 @@ export function ResidentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Sửa */}
       <Dialog open={Boolean(editTarget)} onOpenChange={(o) => !o && setEditTarget(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -511,7 +512,6 @@ export function ResidentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Sheet Lịch sử biến đổi */}
       <Sheet open={Boolean(logTarget)} onOpenChange={(o) => !o && setLogTarget(null)}>
         <SheetContent className="sm:max-w-xl">
           <SheetHeader>
@@ -578,7 +578,6 @@ export function ResidentsPage() {
         </SheetContent>
       </Sheet>
 
-      {/* Dialog Thêm ChangeLog */}
       <Dialog open={addLogOpen} onOpenChange={setAddLogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -636,7 +635,6 @@ export function ResidentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Kết thúc ChangeLog */}
       <Dialog open={Boolean(endLogTarget)} onOpenChange={(o) => !o && setEndLogTarget(null)}>
         <DialogContent>
           <DialogHeader>

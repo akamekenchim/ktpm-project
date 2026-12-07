@@ -44,7 +44,7 @@ export function DashboardPage() {
   const [overdue, setOverdue] = useState<ChargeResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // 3 kỳ gần nhất tính từ tháng hiện tại: tháng -2, tháng trước, tháng này
+
   const [periods] = useState(() => [currentPeriod(-2), currentPeriod(-1), currentPeriod(0)]);
 
   useEffect(() => {

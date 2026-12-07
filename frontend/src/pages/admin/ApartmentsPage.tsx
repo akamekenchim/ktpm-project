@@ -241,7 +241,6 @@ export function ApartmentsPage() {
         </CardContent>
       </Card>
 
-      {/* Dialog Thêm */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -314,7 +313,6 @@ export function ApartmentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Sửa */}
       <Dialog open={Boolean(editTarget)} onOpenChange={(o) => !o && setEditTarget(null)}>
         <DialogContent>
           <DialogHeader>
@@ -348,7 +346,6 @@ export function ApartmentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Sheet Chi tiết */}
       <Sheet open={Boolean(detailTarget)} onOpenChange={(o) => !o && setDetailTarget(null)}>
         <SheetContent className="sm:max-w-lg">
           <SheetHeader>

@@ -27,7 +27,7 @@ interface PaymentNoticeDialogProps {
   householdCode: string;
   apartmentCode?: string;
   period: string;
-  /** Tất cả khoản của hộ trong kỳ. */
+
   charges: ChargeResponse[];
   loading?: boolean;
 }

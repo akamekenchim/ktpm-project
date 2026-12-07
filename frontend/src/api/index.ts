@@ -44,11 +44,6 @@ import {
   type VehicleResponse,
 } from "@/types/api";
 
-// =====================================================================
-// TIỆN ÍCH
-// =====================================================================
-
-/** Bỏ khoảng trắng thừa; ô để trống thì không gửi (backend từ chối chuỗi trắng, PATCH null = giữ nguyên). */
 function compact<T extends object>(req: T): Partial<T> {
   const entries = Object.entries(req)
     .map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])
@@ -56,33 +51,21 @@ function compact<T extends object>(req: T): Partial<T> {
   return Object.fromEntries(entries) as Partial<T>;
 }
 
-/** Để tìm "nguyen" khớp "Nguyễn". */
 function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 }
 
-/** Các lần gọi cùng lúc dùng chung một request. */
-function shared<T>(load: () => Promise<T>): () => Promise<T> {
-  let pending: Promise<T> | null = null;
-  return () =>
-    (pending ??= load().finally(() => {
-      pending = null;
-    }));
-}
-
 type HouseholdDto = Omit<HouseholdResponse, "apartmentCode">;
 
-/** apartmentId -> mã căn. Chỉ ADMIN gọi được. */
-const getApartmentCodes = shared(async () => {
+async function getApartmentCodes() {
   const apartments = await http.get<ApartmentResponse[]>("/api/apartments");
   return new Map(apartments.map((a) => [a.apartmentId, a.apartmentCode]));
-});
+}
 
-/** householdId -> mã căn. Chỉ ADMIN gọi được. */
-const getApartmentCodesByHousehold = shared(async () => {
+async function getApartmentCodesByHousehold() {
   const households = await householdApi.getAll();
   return new Map(households.map((h) => [h.householdId, h.apartmentCode]));
-});
+}
 
 function toHousehold(h: HouseholdDto, codes: Map<number, string>): HouseholdResponse {
   return { ...h, apartmentCode: codes.get(h.apartmentId) ?? "—" };
@@ -104,9 +87,6 @@ async function getChargesWithApartment(path: string, period?: string): Promise<C
   return list.map((c) => ({ ...c, apartmentCode: codes.get(c.householdId) }));
 }
 
-// =====================================================================
-// AUTH & USERS
-// =====================================================================
 export const authApi = {
   async login(req: LoginRequest): Promise<LoginResponse> {
     const res = await http.post<LoginResponse>("/api/auth/login", {
@@ -128,7 +108,6 @@ export const userApi = {
   register: (req: RegisterRequest) =>
     http.post<UserAccountResponse>("/api/users", { ...compact(req), password: req.password }),
 
-  /** Chuỗi trắng = xóa thông tin đó. */
   updateMe: (req: UpdateAccountRequest) =>
     http.patch<UserAccountResponse>("/api/users/me", {
       fullName: req.fullName?.trim(),
@@ -142,9 +121,6 @@ export const userApi = {
     http.post<UserAccountResponse>(`/api/users/${userId}/${enabled ? "enable" : "disable"}`),
 };
 
-// =====================================================================
-// APARTMENT
-// =====================================================================
 export const apartmentApi = {
   async getAll(status?: string): Promise<ApartmentResponse[]> {
     const list = await http.get<ApartmentResponse[]>("/api/apartments", { status });
@@ -155,17 +131,12 @@ export const apartmentApi = {
 
   add: (req: AddApartmentRequest) => http.post<ApartmentResponse>("/api/apartments", compact(req)),
 
-  /** note là chuỗi trắng = xóa ghi chú. */
   update: (apartmentId: number, req: UpdateApartmentRequest) =>
     http.patch<ApartmentResponse>(`/api/apartments/${apartmentId}`, { ...req, note: req.note?.trim() }),
 
   getHouseholds: (apartmentId: number) => getHouseholds(`/api/apartments/${apartmentId}/households`),
 };
 
-// =====================================================================
-// HOUSEHOLD
-// =====================================================================
-// Khi ghi: lấy mã căn TRƯỚC, để lỗi tra cứu không làm thao tác đã lưu bị báo là thất bại.
 export const householdApi = {
   getAll: (status?: string) => getHouseholds("/api/households", status),
 
@@ -204,11 +175,8 @@ export const householdApi = {
   },
 };
 
-// =====================================================================
-// RESIDENT & CHANGE LOG
-// =====================================================================
 export const residentApi = {
-  /** Lọc phía client vì GET /api/residents chỉ tìm theo họ tên, còn ô tìm phải khớp cả số CCCD. */
+
   async search(name?: string, status?: string, householdId?: number): Promise<ResidentResponse[]> {
     const list = householdId
       ? await http.get<ResidentResponse[]>(`/api/households/${householdId}/residents`)
@@ -238,9 +206,6 @@ export const changeLogApi = {
     http.post<ChangeLogResponse>(`/api/resident-changes/${logId}/end`, req),
 };
 
-// =====================================================================
-// VEHICLE
-// =====================================================================
 export const vehicleApi = {
   async getAll(filters: { householdId?: number; status?: string; type?: string; plate?: string } = {}): Promise<
     VehicleResponse[]
@@ -255,31 +220,21 @@ export const vehicleApi = {
     );
   },
 
-  /** Biển số đã hủy đăng ký thì backend kích hoạt lại bản ghi cũ; kiểm tra trước để báo đúng cho người dùng. */
-  async add(req: AddVehicleRequest): Promise<{ vehicle: VehicleResponse; reactivated: boolean }> {
-    const plateNumber = req.plateNumber.trim().toUpperCase();
-    const cancelled = await vehicleApi.getAll({ status: "CANCELLED", plate: plateNumber });
-    const vehicle = await http.post<VehicleResponse>("/api/vehicles", compact({ ...req, plateNumber }));
-    return { vehicle, reactivated: cancelled.some((v) => v.vehicleId === vehicle.vehicleId) };
-  },
+  add: (req: AddVehicleRequest) =>
+    http.post<VehicleResponse>("/api/vehicles", compact({ ...req, plateNumber: req.plateNumber.trim().toUpperCase() })),
 
-  /** brand là chuỗi trắng = xóa hãng xe. */
   update: (vehicleId: number, req: UpdateVehicleRequest) =>
     http.patch<VehicleResponse>(`/api/vehicles/${vehicleId}`, { brand: req.brand?.trim() }),
 
   cancel: (vehicleId: number) => http.post<VehicleResponse>(`/api/vehicles/${vehicleId}/cancel`),
 };
 
-// =====================================================================
-// FEE & FEE RATE
-// =====================================================================
 export const feeApi = {
   search: (filters: { name?: string; category?: string; status?: string } = {}) =>
     http.get<FeeResponse[]>("/api/fees", { ...filters, name: filters.name?.trim() }),
 
   add: (req: AddFeeRequest) => http.post<FeeResponse>("/api/fees", compact(req)),
 
-  /** Bỏ qua field = giữ nguyên; description/endDate là null hoặc chuỗi trắng = xóa. */
   update: (feeId: number, req: UpdateFeeRequest) =>
     http.patch<FeeResponse>(`/api/fees/${feeId}`, {
       feeName: req.feeName?.trim() || undefined,
@@ -296,23 +251,17 @@ export const feeApi = {
   addRate: (feeId: number, req: AddFeeRateRequest) =>
     http.post<FeeRateResponse>(`/api/fees/${feeId}/rates`, req),
 
-  /** Bỏ qua field = giữ nguyên. */
   updateRate: (feeId: number, rateId: number, req: UpdateFeeRateRequest) =>
     http.patch<FeeRateResponse>(`/api/fees/${feeId}/rates/${rateId}`, req),
 };
 
-// =====================================================================
-// CHARGE
-// =====================================================================
 export const chargeApi = {
   getByPeriod: (period: string) => getChargesWithApartment("/api/charges", period),
 
   getUnpaid: (period: string) => getChargesWithApartment("/api/charges/unpaid", period),
 
-  /** Quá hạn tính theo ngày hiện tại của máy chủ. */
   getOverdue: () => getChargesWithApartment("/api/charges/overdue"),
 
-  /** RESIDENT cũng gọi được (hộ của mình) nên không ghép apartmentCode. */
   getByHousehold: (householdId: number) =>
     http.get<ChargeResponse[]>(`/api/households/${householdId}/charges`),
 
@@ -325,13 +274,9 @@ export const chargeApi = {
     http.patch<ChargeResponse>(`/api/charges/${chargeId}`, compact(req)),
 };
 
-// =====================================================================
-// PAYMENT
-// =====================================================================
 export const paymentApi = {
   add: (req: AddPaymentRequest) => http.post<PaymentResponse>("/api/payments", compact(req)),
 
-  /** RESIDENT bắt buộc truyền householdId của mình. Mới nhất trước. */
   async getAll(
     filters: { receiptNo?: string; householdId?: number; method?: string; from?: string; to?: string } = {}
   ): Promise<PaymentResponse[]> {
@@ -354,9 +299,6 @@ export const paymentApi = {
   getByCharge: (chargeId: number) => http.get<PaymentResponse[]>(`/api/charges/${chargeId}/payments`),
 };
 
-// =====================================================================
-// STATS
-// =====================================================================
 interface OverviewDto {
   vacantApartments: number;
   occupiedApartments: number;
@@ -372,7 +314,7 @@ interface PeriodStatsDto {
   period: string;
   totalDue: number;
   totalPaid: number;
-  collectionRate: number; // 0..1
+  collectionRate: number;
   unpaidCount: number;
 }
 
@@ -386,7 +328,7 @@ interface ContributionTableDto {
   rows: Array<{
     householdId: number;
     householdCode: string;
-    paid: Array<number | null>; // theo thứ tự fees; null = hộ không có khoản này
+    paid: Array<number | null>;
   }>;
 }
 
@@ -487,7 +429,6 @@ export const statsApi = {
     };
   },
 
-  /** Khoảng nửa mở [from, to). */
   async collectedBetween(from: string, to: string): Promise<CollectedBetweenResponse> {
     if (!from || !to || from >= to) {
       throw new ApiError(400, "Thời gian bắt đầu phải trước thời gian kết thúc");

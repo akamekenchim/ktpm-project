@@ -58,7 +58,7 @@ export function ChargesPage() {
   const [overdue, setOverdue] = useState<ChargeResponse[]>([]);
 
   const [genOpen, setGenOpen] = useState(false);
-  // null = dùng hạn mặc định theo kỳ đang chọn (ngày 15 / ngày 20), đổi kỳ thì đặt lại
+
   const [genDueOverride, setGenDueOverride] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
@@ -83,7 +83,6 @@ export function ChargesPage() {
   const [noticeKey, setNoticeKey] = useState(0);
   const [payTarget, setPayTarget] = useState<ChargeResponse | null>(null);
 
-  // Phiếu thông báo theo kỳ của dòng được bấm, gồm mọi khoản của hộ trong kỳ đó (kể cả đã đóng đủ)
   useEffect(() => {
     if (!noticeTarget) return;
     let cancelled = false;
@@ -400,7 +399,6 @@ export function ChargesPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Dialog Sinh công nợ */}
       <Dialog open={genOpen} onOpenChange={setGenOpen}>
         <DialogContent>
           <DialogHeader>
@@ -442,7 +440,6 @@ export function ChargesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Nhập tay */}
       <Dialog open={manualOpen} onOpenChange={setManualOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -523,7 +520,6 @@ export function ChargesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Sửa */}
       <Dialog open={Boolean(editTarget)} onOpenChange={(o) => !o && setEditTarget(null)}>
         <DialogContent>
           <DialogHeader>

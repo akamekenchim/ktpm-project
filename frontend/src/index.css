@@ -129,7 +129,6 @@
     }
 }
 
-/* In hộp thoại (biên lai, thông báo thu tiền): khi có hộp thoại đang mở thì chỉ in nội dung hộp thoại. */
 @media print {
   body:has([data-slot="dialog-content"]) {
     background: #fff !important;
@@ -154,7 +153,7 @@
     display: none !important;
   }
   [data-slot="dialog-content"] {
-    /* Chế độ tối vẫn in chữ đen trên nền trắng */
+
     --background: #fff;
     --foreground: #000;
     --popover: #fff;
@@ -171,7 +170,7 @@
     color-scheme: light;
     position: static !important;
     transform: none !important;
-    /* Tailwind v4 căn giữa bằng translate; viết "translate: none" thì bị trình tối ưu CSS gộp mất */
+
     --tw-translate-x: 0px !important;
     --tw-translate-y: 0px !important;
     width: 100% !important;

@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/table";
 import { formatDateTime, formatPeriod, formatVnd, PAYMENT_METHOD_LABEL } from "@/lib/format";
 import { paymentApi } from "@/api";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { ApiError, type PaymentResponse } from "@/types/api";
 
 export function PaymentsPage() {
@@ -32,7 +31,11 @@ export function PaymentsPage() {
   const [methodFilter, setMethodFilter] = useState("ALL");
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentResponse | null>(null);
 
-  const debouncedReceipt = useDebouncedValue(receiptSearch);
+  const [debouncedReceipt, setDebouncedReceipt] = useState(receiptSearch);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedReceipt(receiptSearch), 300);
+    return () => window.clearTimeout(id);
+  }, [receiptSearch]);
 
   useEffect(() => {
     let cancelled = false;

@@ -35,10 +35,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!token) return;
     try {
       const me = await authApi.me();
-      // Đã đăng xuất hoặc đổi tài khoản trong lúc chờ thì bỏ kết quả cũ
+
       if (getToken() === token) setUser(me);
     } catch {
-      // 401 đã do onUnauthorized xử lý; lỗi mạng thì giữ nguyên phiên hiện tại
+      return;
     }
   };
 

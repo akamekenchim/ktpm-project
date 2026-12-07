@@ -17,7 +17,6 @@ export class ApiError extends Error {
   }
 }
 
-// ---------------- Auth & UserAccount ----------------
 export type UserRole = "ADMIN" | "RESIDENT";
 
 export interface UserAccountResponse {
@@ -28,7 +27,7 @@ export interface UserAccountResponse {
   phoneNumber: string | null;
   role: UserRole;
   residentId: number | null;
-  // null nếu tài khoản không gắn nhân khẩu
+
   householdId: number | null;
   householdCode: string | null;
   apartmentCode: string | null;
@@ -68,7 +67,6 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
-// ---------------- Apartment ----------------
 export type ApartmentType = "KIOT" | "PODIUM" | "RESIDENTIAL" | "PENTHOUSE";
 export type ApartmentStatus = "VACANT" | "OCCUPIED";
 
@@ -96,7 +94,6 @@ export interface UpdateApartmentRequest {
   note?: string;
 }
 
-// ---------------- Household ----------------
 export type HouseholdStatus = "ACTIVE" | "MOVED_OUT";
 
 export interface HouseholdResponse {
@@ -129,7 +126,6 @@ export interface UndoMoveOutRequest {
   vehicleIds: number[];
 }
 
-// ---------------- Resident & ChangeLog ----------------
 export type Gender = "MALE" | "FEMALE" | "OTHER";
 export type ResidentStatus = "PERMANENT" | "TEMPORARY" | "ABSENT" | "MOVED_OUT";
 export type ChangeType = "TAM_VANG" | "TAM_TRU" | "CHUYEN_DEN" | "CHUYEN_DI";
@@ -189,7 +185,6 @@ export interface EndChangeLogRequest {
   toDate: string;
 }
 
-// ---------------- Vehicle ----------------
 export type VehicleType = "MOTORBIKE" | "CAR";
 export type VehicleStatus = "ACTIVE" | "CANCELLED";
 
@@ -216,7 +211,6 @@ export interface UpdateVehicleRequest {
   brand?: string | null;
 }
 
-// ---------------- Fee & FeeRate ----------------
 export type FeeCategory = "MANDATORY" | "VOLUNTARY" | "COLLECTION_ON_BEHALF";
 export type CalcMethod = "PER_M2" | "PER_VEHICLE" | "FIXED" | "MANUAL";
 export type FeeStatus = "ACTIVE" | "CLOSED";
@@ -270,15 +264,14 @@ export interface UpdateFeeRateRequest {
   effectiveFrom?: string;
 }
 
-// ---------------- Charge ----------------
 export interface ChargeResponse {
   chargeId: number;
   householdId: number;
   householdCode: string;
-  apartmentCode?: string; // chỉ có ở danh sách theo kỳ, chưa đóng đủ, quá hạn (ADMIN)
+  apartmentCode?: string;
   feeId: number;
   feeName: string;
-  period: string; // YYYY-MM-01
+  period: string;
   amountDue: number;
   paidAmount: number;
   remaining: number;
@@ -288,7 +281,7 @@ export interface ChargeResponse {
 }
 
 export interface GenerateChargesRequest {
-  period: string; // YYYY-MM-01
+  period: string;
   dueDate?: string | null;
 }
 
@@ -312,7 +305,6 @@ export interface UpdateChargeRequest {
   dueDate?: string | null;
 }
 
-// ---------------- Payment ----------------
 export type PaymentMethod = "CASH" | "BANK_TRANSFER";
 
 export interface PaymentResponse {
@@ -339,7 +331,6 @@ export interface AddPaymentRequest {
   note?: string | null;
 }
 
-// ---------------- Stats ----------------
 export interface OverviewStatsResponse {
   totalApartments: number;
   vacantApartments: number;

@@ -304,7 +304,6 @@ export function HouseholdsPage() {
         </CardContent>
       </Card>
 
-      {/* Dialog Thêm hộ */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
@@ -364,7 +363,6 @@ export function HouseholdsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Sửa hộ */}
       <Dialog open={Boolean(editTarget)} onOpenChange={(o) => !o && setEditTarget(null)}>
         <DialogContent>
           <DialogHeader>
@@ -402,7 +400,6 @@ export function HouseholdsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Chuyển đi */}
       <Dialog open={Boolean(moveOutTarget)} onOpenChange={(o) => !o && setMoveOutTarget(null)}>
         <DialogContent>
           <DialogHeader>
@@ -446,7 +443,6 @@ export function HouseholdsPage() {
         />
       )}
 
-      {/* Sheet Chi tiết hộ */}
       <Sheet open={Boolean(detailTarget)} onOpenChange={(o) => !o && setDetailTarget(null)}>
         <SheetContent className="overflow-y-auto sm:max-w-2xl">
           <SheetHeader>
@@ -568,7 +564,6 @@ export function HouseholdsPage() {
   );
 }
 
-/** Backend không biết ai/xe nào đã rời từ trước khi hộ chuyển đi, nên người dùng chọn mục cần khôi phục. */
 function UndoMoveOutDialog({
   household,
   onClose,

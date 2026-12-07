@@ -54,7 +54,6 @@ import {
   formatVnd,
   toIsoDate,
 } from "@/lib/format";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { feeApi } from "@/api";
 import {
   ApiError,
@@ -94,7 +93,11 @@ export function FeesPage() {
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const load = () => setReloadKey((k) => k + 1);
-  const debouncedSearch = useDebouncedValue(search);
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(id);
+  }, [search]);
 
   const [editTarget, setEditTarget] = useState<FeeResponse | null>(null);
   const [editName, setEditName] = useState("");
