@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -22,20 +21,18 @@ import { ResidentHomePage } from "@/pages/resident/ResidentHomePage";
 import { ResidentPaymentsPage } from "@/pages/resident/ResidentPaymentsPage";
 import type { UserRole } from "@/types/api";
 
-function ProtectedRoute({
-  children,
-  allowedRoles,
-}: {
-  children: ReactNode;
-  allowedRoles?: UserRole[];
-}) {
+function ProtectedRoute({ allowedRoles }: { allowedRoles?: UserRole[] }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to={user.role === "ADMIN" ? "/dashboard" : "/my-household"} replace />;
   }
-  return <AppLayout>{children}</AppLayout>;
+  return (
+    <AppLayout>
+      <Outlet />
+    </AppLayout>
+  );
 }
 
 function HomeRedirect() {
@@ -55,123 +52,28 @@ export function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/" element={<HomeRedirect />} />
 
-              {/* ADMIN */}
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/stats"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <StatsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/apartments"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <ApartmentsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/households"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <HouseholdsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/residents"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <ResidentsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/vehicles"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <VehiclesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/fees"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <FeesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/charges"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <ChargesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/payments"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <PaymentsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/users"
-                element={
-                  <ProtectedRoute allowedRoles={["ADMIN"]}>
-                    <UsersPage />
-                  </ProtectedRoute>
-                }
-              />
+              <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/stats" element={<StatsPage />} />
+                <Route path="/apartments" element={<ApartmentsPage />} />
+                <Route path="/households" element={<HouseholdsPage />} />
+                <Route path="/residents" element={<ResidentsPage />} />
+                <Route path="/vehicles" element={<VehiclesPage />} />
+                <Route path="/fees" element={<FeesPage />} />
+                <Route path="/charges" element={<ChargesPage />} />
+                <Route path="/payments" element={<PaymentsPage />} />
+                <Route path="/users" element={<UsersPage />} />
+              </Route>
 
-              {/* RESIDENT */}
-              <Route
-                path="/my-household"
-                element={
-                  <ProtectedRoute allowedRoles={["RESIDENT"]}>
-                    <ResidentHomePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/my-charges"
-                element={
-                  <ProtectedRoute allowedRoles={["RESIDENT"]}>
-                    <ResidentChargesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/my-payments"
-                element={
-                  <ProtectedRoute allowedRoles={["RESIDENT"]}>
-                    <ResidentPaymentsPage />
-                  </ProtectedRoute>
-                }
-              />
+              <Route element={<ProtectedRoute allowedRoles={["RESIDENT"]} />}>
+                <Route path="/my-household" element={<ResidentHomePage />} />
+                <Route path="/my-charges" element={<ResidentChargesPage />} />
+                <Route path="/my-payments" element={<ResidentPaymentsPage />} />
+              </Route>
 
-              {/* SHARED */}
-              <Route
-                path="/account"
-                element={
-                  <ProtectedRoute>
-                    <AccountPage />
-                  </ProtectedRoute>
-                }
-              />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/account" element={<AccountPage />} />
+              </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
