@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
 import { formatDateTime } from "@/lib/format";
@@ -126,9 +127,8 @@ export function AccountPage() {
             )}
             <div className="space-y-2">
               <Label htmlFor="old-pwd">Mật khẩu hiện tại</Label>
-              <Input
+              <PasswordInput
                 id="old-pwd"
-                type="password"
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
                 required
@@ -137,9 +137,8 @@ export function AccountPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="new-pwd">Mật khẩu mới</Label>
-                <Input
+                <PasswordInput
                   id="new-pwd"
-                  type="password"
                   minLength={7}
                   maxLength={72}
                   value={newPassword}
@@ -149,9 +148,8 @@ export function AccountPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="confirm-pwd">Xác nhận mật khẩu mới</Label>
-                <Input
+                <PasswordInput
                   id="confirm-pwd"
-                  type="password"
                   minLength={7}
                   maxLength={72}
                   value={confirmPassword}

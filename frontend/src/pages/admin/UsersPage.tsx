@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -198,8 +199,7 @@ export function UsersPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Mật khẩu (7-72 ký tự)</Label>
-                <Input
-                  type="password"
+                <PasswordInput
                   minLength={7}
                   maxLength={72}
                   value={password}

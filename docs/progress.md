@@ -33,6 +33,7 @@
 - Chưa kiểm tra: bấm thử từng nút trên trình duyệt thật.
 - Lệch so với thiết kế: tạm vắng/tạm trú không nhập sẵn ngày kết thúc (backend chỉ cho kết thúc bản ghi chưa có ngày này); ngày dự kiến ghi ở Ghi chú.
 - Cư dân chỉ xem công nợ và lịch sử nộp của hộ mình, đúng quyết định đã chốt.
+- Hiện/ẩn mật khẩu: component `PasswordInput` (`frontend/src/components/ui/password-input.tsx`), nút con mắt ở 5 ô mật khẩu (đăng nhập, tạo tài khoản, 3 ô ở Hồ sơ). Chỉ sửa frontend; `tsc -b`, `lint`, `build` đều đạt; chưa bấm thử trên trình duyệt.
 
 ## Bổ sung sau khi đối chiếu đề
 - Mở lại khoản thu đã đóng: `POST /api/fees/{id}/reopen` (ADMIN) và nút mở khóa ở màn hình Khoản thu. Ngoài thiết kế, làm theo yêu cầu người dùng.
