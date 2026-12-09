@@ -2,6 +2,7 @@ import { Eye, Pencil, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { HouseholdDetailSheet } from "@/components/shared/HouseholdDetailSheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -40,7 +41,11 @@ import {
   expectedTypeForFloor,
   formatArea,
   formatDate,
+  formatVnd,
+  RESIDENT_STATUS_LABEL,
+  toIsoDate,
 } from "@/lib/format";
+import { useHouseholdDetail } from "@/hooks/useHouseholdDetail";
 import { apartmentApi } from "@/api";
 import {
   ApiError,
@@ -67,6 +72,7 @@ export function ApartmentsPage() {
 
   const [detailTarget, setDetailTarget] = useState<ApartmentResponse | null>(null);
   const [history, setHistory] = useState<HouseholdResponse[]>([]);
+  const [fullHousehold, setFullHousehold] = useState<HouseholdResponse | null>(null);
 
   const [busy, setBusy] = useState(false);
 
@@ -347,7 +353,7 @@ export function ApartmentsPage() {
       </Dialog>
 
       <Sheet open={Boolean(detailTarget)} onOpenChange={(o) => !o && setDetailTarget(null)}>
-        <SheetContent className="sm:max-w-lg">
+        <SheetContent className="overflow-y-auto sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>Căn hộ {detailTarget?.apartmentCode}</SheetTitle>
             <SheetDescription>
@@ -356,6 +362,13 @@ export function ApartmentsPage() {
             </SheetDescription>
           </SheetHeader>
           <div className="mt-6 space-y-4">
+            {detailTarget?.apartmentStatus === "OCCUPIED" && (
+              <CurrentHouseholdSection
+                key={detailTarget.apartmentId}
+                apartmentId={detailTarget.apartmentId}
+                onViewFull={setFullHousehold}
+              />
+            )}
             <h4 className="text-sm font-semibold">Lịch sử hộ gia đình cư trú</h4>
             {history.length === 0 ? (
               <p className="text-muted-foreground text-sm">Chưa có hộ gia đình nào từng ở.</p>
@@ -388,6 +401,129 @@ export function ApartmentsPage() {
           </div>
         </SheetContent>
       </Sheet>
+
+      <HouseholdDetailSheet household={fullHousehold} onClose={() => setFullHousehold(null)} />
+    </div>
+  );
+}
+
+function CurrentHouseholdSection({
+  apartmentId,
+  onViewFull,
+}: {
+  apartmentId: number;
+  onViewFull: (household: HouseholdResponse) => void;
+}) {
+  const [loaded, setLoaded] = useState<{
+    apartmentId: number;
+    household: HouseholdResponse | null;
+    error: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apartmentApi
+      .getCurrentHousehold(apartmentId)
+      .then((household) => {
+        if (!cancelled) setLoaded({ apartmentId, household, error: "" });
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setLoaded({
+            apartmentId,
+            household: null,
+            error: err instanceof ApiError ? err.message : "Không thể tải hộ đang ở",
+          });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apartmentId]);
+
+  const current = loaded?.apartmentId === apartmentId ? loaded : null;
+  const household = current?.household ?? null;
+  const summary = useHouseholdDetail(household?.householdId ?? null);
+
+  let body;
+  if (!current) {
+    body = <p className="text-muted-foreground text-sm">Đang tải...</p>;
+  } else if (current.error || !household) {
+    body = <p className="text-destructive text-sm">{current.error || "Không có hộ đang ở"}</p>;
+  } else if (summary.loading) {
+    body = <p className="text-muted-foreground text-sm">Đang tải...</p>;
+  } else if (summary.error) {
+    body = <p className="text-destructive text-sm">{summary.error}</p>;
+  } else {
+    const { residents, vehicles, charges } = summary.data;
+    const owner = residents.find(
+      (r) => r.relationToOwner === "Chủ hộ" && r.residentStatus !== "MOVED_OUT"
+    );
+    const staying = residents.filter((r) => r.residentStatus !== "MOVED_OUT");
+    const activeVehicles = vehicles.filter((v) => v.vehicleStatus === "ACTIVE").length;
+    const owing = charges.filter((c) => c.remaining > 0);
+    const totalOwed = owing.reduce((sum, c) => sum + c.remaining, 0);
+    const today = toIsoDate();
+    const overdue = owing.filter((c) => c.dueDate && c.dueDate < today).length;
+    body = (
+      <div className="space-y-3 text-sm">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <dt className="text-muted-foreground">Mã hộ</dt>
+          <dd className="font-medium">{household.householdCode}</dd>
+          <dt className="text-muted-foreground">Chuyển vào</dt>
+          <dd>{formatDate(household.moveInDate)}</dd>
+          <dt className="text-muted-foreground">Chủ hộ</dt>
+          <dd>{owner?.fullName ?? "—"}</dd>
+          <dt className="text-muted-foreground">Nhân khẩu đang ở</dt>
+          <dd>{staying.length}</dd>
+          <dt className="text-muted-foreground">Xe đang gửi</dt>
+          <dd>{activeVehicles}</dd>
+          <dt className="text-muted-foreground">Còn nợ</dt>
+          <dd>
+            {totalOwed > 0 ? (
+              <>
+                <span className="font-semibold">{formatVnd(totalOwed)}</span>
+                {overdue > 0 && (
+                  <span className="text-destructive"> · có {overdue} khoản quá hạn</span>
+                )}
+              </>
+            ) : (
+              "Đã đóng đủ"
+            )}
+          </dd>
+        </dl>
+        {residents.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Họ tên</TableHead>
+                <TableHead>Quan hệ</TableHead>
+                <TableHead>Trạng thái</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {residents.map((r) => (
+                <TableRow key={r.residentId}>
+                  <TableCell className="font-medium">{r.fullName}</TableCell>
+                  <TableCell>{r.relationToOwner}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{RESIDENT_STATUS_LABEL[r.residentStatus]}</Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <Button variant="outline" size="sm" onClick={() => onViewFull(household)}>
+          Xem đầy đủ
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <h4 className="text-sm font-semibold">Hộ đang ở</h4>
+      {body}
     </div>
   );
 }

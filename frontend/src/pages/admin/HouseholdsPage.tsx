@@ -23,13 +23,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
   Table,
   TableBody,
   TableCell,
@@ -37,21 +30,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  formatDate,
-  formatPeriod,
-  formatVnd,
-  RESIDENT_STATUS_LABEL,
-  toIsoDate,
-} from "@/lib/format";
-import { apartmentApi, chargeApi, householdApi, paymentApi, residentApi, vehicleApi } from "@/api";
+import { HouseholdDetailSheet } from "@/components/shared/HouseholdDetailSheet";
+import { formatDate, toIsoDate } from "@/lib/format";
+import { apartmentApi, householdApi, residentApi, vehicleApi } from "@/api";
 import {
   ApiError,
   type ApartmentResponse,
-  type ChargeResponse,
   type HouseholdResponse,
-  type PaymentResponse,
   type ResidentResponse,
   type VehicleResponse,
 } from "@/types/api";
@@ -77,10 +62,6 @@ export function HouseholdsPage() {
   const [undoTarget, setUndoTarget] = useState<HouseholdResponse | null>(null);
 
   const [detailTarget, setDetailTarget] = useState<HouseholdResponse | null>(null);
-  const [detailResidents, setDetailResidents] = useState<ResidentResponse[]>([]);
-  const [detailVehicles, setDetailVehicles] = useState<VehicleResponse[]>([]);
-  const [detailCharges, setDetailCharges] = useState<ChargeResponse[]>([]);
-  const [detailPayments, setDetailPayments] = useState<PaymentResponse[]>([]);
 
   const [busy, setBusy] = useState(false);
 
@@ -163,28 +144,6 @@ export function HouseholdsPage() {
     }
   };
 
-  const openDetail = async (hh: HouseholdResponse) => {
-    setDetailTarget(hh);
-    setDetailResidents([]);
-    setDetailVehicles([]);
-    setDetailCharges([]);
-    setDetailPayments([]);
-    try {
-      const [res, veh, chg, pay] = await Promise.all([
-        residentApi.search(undefined, undefined, hh.householdId),
-        vehicleApi.getAll({ householdId: hh.householdId }),
-        chargeApi.getByHousehold(hh.householdId),
-        paymentApi.getAll({ householdId: hh.householdId }),
-      ]);
-      setDetailResidents(res);
-      setDetailVehicles(veh);
-      setDetailCharges(chg);
-      setDetailPayments(pay);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Không thể tải chi tiết hộ");
-    }
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -257,7 +216,7 @@ export function HouseholdsPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => openDetail(hh)}>
+                      <Button variant="ghost" size="icon" onClick={() => setDetailTarget(hh)}>
                         <Eye className="size-4" />
                       </Button>
                       <Button
@@ -443,123 +402,7 @@ export function HouseholdsPage() {
         />
       )}
 
-      <Sheet open={Boolean(detailTarget)} onOpenChange={(o) => !o && setDetailTarget(null)}>
-        <SheetContent className="overflow-y-auto sm:max-w-2xl">
-          <SheetHeader>
-            <SheetTitle>Hộ {detailTarget?.householdCode}</SheetTitle>
-            <SheetDescription>
-              Căn hộ {detailTarget?.apartmentCode} · Chuyển vào{" "}
-              {formatDate(detailTarget?.moveInDate)}
-            </SheetDescription>
-          </SheetHeader>
-          <Tabs defaultValue="residents" className="mt-6">
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="residents">Nhân khẩu ({detailResidents.length})</TabsTrigger>
-              <TabsTrigger value="vehicles">Xe ({detailVehicles.length})</TabsTrigger>
-              <TabsTrigger value="charges">Công nợ ({detailCharges.length})</TabsTrigger>
-              <TabsTrigger value="payments">Đã nộp ({detailPayments.length})</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="residents" className="mt-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Họ tên</TableHead>
-                    <TableHead>Quan hệ</TableHead>
-                    <TableHead>Trạng thái</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {detailResidents.map((r) => (
-                    <TableRow key={r.residentId}>
-                      <TableCell className="font-medium">{r.fullName}</TableCell>
-                      <TableCell>{r.relationToOwner}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{RESIDENT_STATUS_LABEL[r.residentStatus]}</Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TabsContent>
-
-            <TabsContent value="vehicles" className="mt-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Biển số</TableHead>
-                    <TableHead>Loại</TableHead>
-                    <TableHead>Hãng</TableHead>
-                    <TableHead>Trạng thái</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {detailVehicles.map((v) => (
-                    <TableRow key={v.vehicleId}>
-                      <TableCell className="font-mono">{v.plateNumber}</TableCell>
-                      <TableCell>{v.vehicleType === "CAR" ? "Ô tô" : "Xe máy"}</TableCell>
-                      <TableCell>{v.brand || "—"}</TableCell>
-                      <TableCell>
-                        <Badge variant={v.vehicleStatus === "ACTIVE" ? "default" : "secondary"}>
-                          {v.vehicleStatus}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TabsContent>
-
-            <TabsContent value="charges" className="mt-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Kỳ</TableHead>
-                    <TableHead>Khoản thu</TableHead>
-                    <TableHead className="text-right">Phải thu</TableHead>
-                    <TableHead className="text-right">Còn nợ</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {detailCharges.map((c) => (
-                    <TableRow key={c.chargeId}>
-                      <TableCell>{formatPeriod(c.period)}</TableCell>
-                      <TableCell>{c.feeName}</TableCell>
-                      <TableCell className="text-right">{formatVnd(c.amountDue)}</TableCell>
-                      <TableCell className="text-right font-semibold">
-                        {formatVnd(c.remaining)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TabsContent>
-
-            <TabsContent value="payments" className="mt-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Biên lai</TableHead>
-                    <TableHead>Khoản thu</TableHead>
-                    <TableHead className="text-right">Số tiền</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {detailPayments.map((p) => (
-                    <TableRow key={p.paymentId}>
-                      <TableCell className="font-mono">{p.receiptNo}</TableCell>
-                      <TableCell>{p.feeName}</TableCell>
-                      <TableCell className="text-right font-semibold">
-                        {formatVnd(p.amount)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TabsContent>
-          </Tabs>
-        </SheetContent>
-      </Sheet>
+      <HouseholdDetailSheet household={detailTarget} onClose={() => setDetailTarget(null)} />
     </div>
   );
 }

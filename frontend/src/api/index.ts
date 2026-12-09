@@ -135,6 +135,15 @@ export const apartmentApi = {
     http.patch<ApartmentResponse>(`/api/apartments/${apartmentId}`, { ...req, note: req.note?.trim() }),
 
   getHouseholds: (apartmentId: number) => getHouseholds(`/api/apartments/${apartmentId}/households`),
+
+  /** Hộ đang ở; căn trống thì backend trả 404. */
+  async getCurrentHousehold(apartmentId: number): Promise<HouseholdResponse> {
+    const [h, codes] = await Promise.all([
+      http.get<HouseholdDto>(`/api/apartments/${apartmentId}/households/current`),
+      getApartmentCodes(),
+    ]);
+    return toHousehold(h, codes);
+  },
 };
 
 export const householdApi = {
