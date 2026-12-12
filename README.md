@@ -42,7 +42,7 @@ Không cần cài Maven, dùng `mvnw` có sẵn.
 
 ### 2. Tạo cơ sở dữ liệu
 
-> ⚠️ `01_schema.sql` **xóa toàn bộ bảng cũ**. Nếu máy bạn đã có dữ liệu thì không chạy lại bước này.
+> ⚠️ `01_schema.sql` **xóa toàn bộ bảng cũ**. 
 
 Mở MySQL bằng `mysql -u root -p --default-character-set=utf8mb4`, rồi chạy:
 
